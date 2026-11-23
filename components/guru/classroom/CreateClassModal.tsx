@@ -413,6 +413,10 @@ export default function CreateClassModal({
       .replace(/^-|-$/g, "");
     const safeId = `class-${safeSlug || "kelas"}-${Date.now().toString().slice(-4)}`;
 
+    const detectedIllustration = bannerIllustration && bannerIllustration !== "math"
+      ? bannerIllustration
+      : resolveIllustrationType(bannerIllustration, cleanName);
+
     const newClass: NewClassData = {
       id: safeId,
       name: cleanName,
@@ -423,7 +427,7 @@ export default function CreateClassModal({
       themeColor,
       bgGradient,
       bannerType,
-      bannerIllustration,
+      bannerIllustration: detectedIllustration,
       bannerPhotoUrl: bannerType === "photo" ? bannerPhotoUrl : "",
       studentCount: 0,
       dueSoonDate: isScheduled ? dueSoonDate : undefined,
@@ -509,8 +513,11 @@ export default function CreateClassModal({
                   type="text"
                   value={className}
                   onChange={(e) => {
-                    setClassName(e.target.value);
-                    setSubject(e.target.value);
+                    const val = e.target.value;
+                    setClassName(val);
+                    setSubject(val);
+                    const detected = resolveIllustrationType(undefined, val);
+                    if (detected) setBannerIllustration(detected);
                     setShowRecommendations(true);
                   }}
                   onFocus={() => setShowRecommendations(true)}

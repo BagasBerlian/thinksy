@@ -55,7 +55,7 @@ import {
   LayoutDashboard,
   Link2,
 } from "lucide-react";
-import { ClassBannerGraphic } from "./classroom/ClassBannerGraphics";
+import { ClassBannerGraphic, resolveIllustrationType } from "./classroom/ClassBannerGraphics";
 import CustomizeBannerModal from "./classroom/CustomizeBannerModal";
 import EditBabNormalScreen, { EditingBabData } from "./classroom/EditBabNormalScreen";
 import ClassAnnouncementCard from "@/components/classroom/ClassAnnouncementCard";
@@ -402,7 +402,9 @@ export default function ManagementKelasTabScreen({
         themeColor: c.themeColor || (isIpa ? "#0F9D58" : "#1967D2"),
         bgGradient: c.bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : "from-blue-700 via-indigo-700 to-slate-900"),
         bannerType: c.bannerType || (c.bannerPhotoUrl ? "photo" : "illustration"),
-        bannerIllustration: c.bannerIllustration || (isIpa ? "science" : "math"),
+        bannerIllustration: (c.bannerIllustration && c.bannerIllustration !== "math")
+          ? c.bannerIllustration
+          : resolveIllustrationType(c.bannerIllustration, c.name),
         bannerPhotoUrl: c.bannerPhotoUrl,
         teacher: {
           name: "Ibu Siti Rahmawati, M.Pd.",

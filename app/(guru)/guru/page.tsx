@@ -98,10 +98,15 @@ export default function GuruDashboardPage() {
               data.classes.forEach((sc: any) => {
                 if (
                   !deletedIds.has((sc.id || "").toLowerCase()) &&
-                  !deletedIds.has((sc.subjectCode || "").toLowerCase()) &&
-                  !prevMap.has(sc.id)
+                  !deletedIds.has((sc.subjectCode || "").toLowerCase())
                 ) {
-                  prevMap.set(sc.id, sc);
+                  if (!prevMap.has(sc.id)) {
+                    prevMap.set(sc.id, sc);
+                  } else {
+                    // Merge updated server fields (like bannerIllustration, mapel) into existing cached entry
+                    const existing = prevMap.get(sc.id);
+                    prevMap.set(sc.id, { ...existing, ...sc });
+                  }
                 }
               });
               const merged = Array.from(prevMap.values());

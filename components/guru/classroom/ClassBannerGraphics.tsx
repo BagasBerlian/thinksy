@@ -58,21 +58,23 @@ export function ClassBannerGraphic({
 export function resolveIllustrationType(type?: string, subjectName: string = ""): string {
   const normSubject = subjectName.toLowerCase();
 
+  // 1. Detect by subject name first so "Coding", "IPA", etc. always get the correct thematic graphic
+  if (normSubject.includes("komputer") || normSubject.includes("informatika") || normSubject.includes("tik") || normSubject.includes("coding") || normSubject.includes("pemrograman") || normSubject.includes("web") || normSubject.includes("software")) return "tech";
+  if (normSubject.includes("ipa") || normSubject.includes("fisika") || normSubject.includes("biologi") || normSubject.includes("kimia") || normSubject.includes("sains") || normSubject.includes("science")) return "science";
+  if (normSubject.includes("inggris") || normSubject.includes("english")) return "english";
+  if (normSubject.includes("indonesia") || normSubject.includes("sastra") || normSubject.includes("buku") || normSubject.includes("literasi") || normSubject.includes("bahasa")) return "literature";
+  if (normSubject.includes("mat") || normSubject.includes("aljabar") || normSubject.includes("hitung") || normSubject.includes("kalkulus") || normSubject.includes("numerik")) return "math";
+  if (normSubject.includes("ips") || normSubject.includes("sejarah") || normSubject.includes("geografi") || normSubject.includes("ekonomi") || normSubject.includes("sosiologi")) return "social";
+  if (normSubject.includes("seni") || normSubject.includes("musik") || normSubject.includes("budaya") || normSubject.includes("rupa") || normSubject.includes("lukis")) return "art";
+  if (normSubject.includes("agama") || normSubject.includes("islam") || normSubject.includes("pai") || normSubject.includes("aqidah")) return "islamic";
+  if (normSubject.includes("olahraga") || normSubject.includes("pjok") || normSubject.includes("jasmani") || normSubject.includes("penjas") || normSubject.includes("sport")) return "sports";
+
+  // 2. If explicit type matches a known illustration and subject name didn't match anything specific
   if (type && ["math", "science", "english", "literature", "tech", "social", "art", "islamic", "sports"].includes(type)) {
     return type;
   }
 
-  if (normSubject.includes("mat") || normSubject.includes("aljabar") || normSubject.includes("hitung")) return "math";
-  if (normSubject.includes("ipa") || normSubject.includes("fisika") || normSubject.includes("biologi") || normSubject.includes("kimia")) return "science";
-  if (normSubject.includes("inggris") || normSubject.includes("english")) return "english";
-  if (normSubject.includes("indonesia") || normSubject.includes("sastra") || normSubject.includes("buku")) return "literature";
-  if (normSubject.includes("komputer") || normSubject.includes("informatika") || normSubject.includes("tik") || normSubject.includes("coding")) return "tech";
-  if (normSubject.includes("ips") || normSubject.includes("sejarah") || normSubject.includes("geografi")) return "social";
-  if (normSubject.includes("seni") || normSubject.includes("musik") || normSubject.includes("budaya")) return "art";
-  if (normSubject.includes("agama") || normSubject.includes("islam") || normSubject.includes("pai")) return "islamic";
-  if (normSubject.includes("olahraga") || normSubject.includes("pjok") || normSubject.includes("jasmani")) return "sports";
-
-  return "math";
+  return "tech";
 }
 
 function renderIllustrationSvg(type: string, isCompact: boolean) {
