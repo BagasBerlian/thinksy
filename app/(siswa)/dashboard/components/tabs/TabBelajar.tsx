@@ -43,6 +43,7 @@ import {
   AgendaAkademikItem,
   UjianItem,
   ClassroomCardItem,
+  deduplicateClasses,
 } from "../../types";
 import { useLanguage } from "@/hooks/useLanguage";
 import { LastActivityItem } from "../classroom/ClassroomTodoView";
@@ -1249,31 +1250,35 @@ export default function TabBelajar({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(classesData && classesData.length > 0
-              ? classesData
-              : [
-                  {
-                    id: "class_matematika",
-                    nama_kelas: "Matematika (Kelas 8)",
-                    nama_guru: "Ibu Siti Rahmawati, M.Pd.",
-                    foto_guru: "/images/foto-guru.jpg",
-                    banner_color: "#1967D2",
-                    banner_pattern: "matematika" as const,
-                  },
-                ]
+            {deduplicateClasses(
+              classesData && classesData.length > 0
+                ? classesData
+                : [
+                    {
+                      id: "mat-8",
+                      nama_kelas: "Matematika (Kelas 8)",
+                      nama_guru: "Ibu Siti Rahmawati, M.Pd.",
+                      foto_guru: "/images/foto-guru.jpg",
+                      banner_color: "#1967D2",
+                      banner_pattern: "matematika" as const,
+                    },
+                  ]
             ).map((cls, idx) => {
             const isMenuOpen = openCardMenu === cls.id;
-            const isIpa = (cls.nama_kelas || "").toLowerCase().includes("ipa") || (cls.mata_pelajaran || "").toLowerCase().includes("ipa");
-            const isMath = (cls.nama_kelas || "").toLowerCase().includes("mat") || (!isIpa && !cls.mata_pelajaran);
+            const rawName = (cls.nama_kelas || "").toLowerCase();
+            const rawSubj = (cls.mata_pelajaran || "").toLowerCase();
+            const isIpa = rawName.includes("ipa") || rawSubj.includes("ipa");
+            const isCoding = rawName.includes("coding") || rawSubj.includes("coding") || rawName.includes("informatika");
+            const isMath = !isIpa && !isCoding && (rawName.includes("mat") || (!cls.mata_pelajaran));
 
-            const cardColor = cls.banner_color || (cls as any).themeColor || (isIpa ? "#0F9D58" : mathTheme.themeColor || "#1967D2");
-            const cardGradient = (cls as any).bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : mathTheme.bgGradient || "from-blue-700 via-indigo-700 to-slate-900");
-            const cardBannerType = (cls as any).bannerPhotoUrl ? "photo" : ((cls as any).bannerType || (isIpa ? "illustration" : mathTheme.bannerType || "illustration"));
-            const cardIllustration = cls.banner_pattern || (cls as any).bannerIllustration || (isIpa ? "science" : mathTheme.bannerIllustration || "math");
-            const cardPhotoUrl = (cls as any).bannerPhotoUrl || (!isIpa ? mathTheme.bannerPhotoUrl : "");
-            const cardTitle = cls.nama_kelas || (isIpa ? "IPA (Ilmu Pengetahuan Alam)" : mathTheme.name);
+            const cardColor = cls.banner_color || (cls as any).themeColor || (isIpa ? "#0F9D58" : isCoding ? "#2563EB" : mathTheme.themeColor || "#1967D2");
+            const cardGradient = (cls as any).bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : isCoding ? "from-blue-600 via-indigo-600 to-slate-950" : mathTheme.bgGradient || "from-blue-700 via-indigo-700 to-slate-900");
+            const cardBannerType = (cls as any).bannerPhotoUrl ? "photo" : ((cls as any).bannerType || (isIpa ? "illustration" : isCoding ? "illustration" : mathTheme.bannerType || "illustration"));
+            const cardIllustration = cls.banner_pattern || (cls as any).bannerIllustration || (isIpa ? "science" : isCoding ? "tech" : mathTheme.bannerIllustration || "math");
+            const cardPhotoUrl = (cls as any).bannerPhotoUrl || (!isIpa && !isCoding ? mathTheme.bannerPhotoUrl : "");
+            const cardTitle = cls.nama_kelas || (isIpa ? "IPA (Ilmu Pengetahuan Alam)" : isCoding ? "Coding" : mathTheme.name);
             const cardTeacher = cls.nama_guru || (isMath ? (mathTheme.teacherName || "Ibu Siti Rahmawati, M.Pd.") : "Ibu Siti Rahmawati, M.Pd.");
-            const subjectKey = cls.mata_pelajaran || cls.nama_kelas || (isIpa ? "IPA" : "Matematika");
+            const subjectKey = cls.mata_pelajaran || cls.nama_kelas || (isIpa ? "IPA" : isCoding ? "Coding" : "Matematika");
 
             const isCoreMath = (cls.id === "mat-8" || cls.id === "class_matematika" || (isMath && !cls.id?.startsWith("class-")));
             const isCoreIpa = (cls.id === "ipa-8" || cls.id === "class_ipa" || (isIpa && !cls.id?.startsWith("class-")));

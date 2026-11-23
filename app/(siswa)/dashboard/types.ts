@@ -226,3 +226,48 @@ export interface StudentDashboardProps {
   classesData?: ClassroomCardItem[];
 }
 
+/**
+ * Normalizes subject names and removes duplicates so that
+ * Matematika, IPA, Coding, etc. appear at most ONCE across the dashboard.
+ */
+export function deduplicateClasses<T = any>(list: T[]): T[] {
+  if (!Array.isArray(list)) return [];
+  const seenSubjectKeys = new Set<string>();
+  const seenIds = new Set<string>();
+  const result: T[] = [];
+
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const anyItem = item as any;
+    const rawId = String(anyItem.id || "").toLowerCase().trim();
+    const rawName = String(anyItem.nama_kelas || anyItem.name || "").toLowerCase().trim();
+    const rawSubject = String(anyItem.mata_pelajaran || anyItem.mapel || "").toLowerCase().trim();
+    const rawCode = String(anyItem.kode_kelas || anyItem.subjectCode || "").toLowerCase().trim();
+
+    // Determine normalized subject key
+    let subjectKey = rawId;
+    if (rawName.includes("mat") || rawSubject.includes("mat") || rawId.includes("mat") || rawCode.includes("mtk")) {
+      subjectKey = "matematika";
+    } else if (rawName.includes("ipa") || rawSubject.includes("ipa") || rawId.includes("ipa")) {
+      subjectKey = "ipa";
+    } else if (rawName.includes("coding") || rawSubject.includes("coding") || rawId.includes("coding") || rawCode.includes("cdn")) {
+      subjectKey = "coding";
+    } else if (rawSubject) {
+      subjectKey = rawSubject;
+    } else if (rawName) {
+      subjectKey = rawName;
+    }
+
+    // Skip if we already have this subject or explicit ID
+    if (seenSubjectKeys.has(subjectKey) || (rawId && seenIds.has(rawId))) {
+      continue;
+    }
+
+    seenSubjectKeys.add(subjectKey);
+    if (rawId) seenIds.add(rawId);
+    result.push(item);
+  }
+
+  return result;
+}
+

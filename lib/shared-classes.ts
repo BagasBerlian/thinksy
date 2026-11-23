@@ -525,11 +525,12 @@ export function findSharedClassByToken(token: string): SharedClassRecord | null 
     });
   }
 
-  // 4. Prefix mapel lainnya (bin, ing, inf, ips)
+  // 4. Prefix mapel lainnya (bin, ing, inf, cdn, ips)
   const mapelPrefixMap: Record<string, { name: string; mapel: string; room: string; color: string; illu: string }> = {
     bin: { name: "Bahasa Indonesia (Kelas 8)", mapel: "Bahasa Indonesia", room: "Ruang 8-B", color: "#7C3AED", illu: "literature" },
     ing: { name: "Bahasa Inggris (Kelas 8)", mapel: "Bahasa Inggris", room: "Lab Bahasa", color: "#E11D48", illu: "english" },
     inf: { name: "Informatika / TIK (Kelas 8)", mapel: "Informatika", room: "Lab Komputer", color: "#0284C7", illu: "tech" },
+    cdn: { name: "Coding", mapel: "Coding", room: "Lab Komputer", color: "#2563EB", illu: "tech" },
     ips: { name: "IPS (Ilmu Pengetahuan Sosial)", mapel: "IPS", room: "Ruang 8-C", color: "#D97706", illu: "social" },
   };
 
@@ -551,6 +552,16 @@ export function findSharedClassByToken(token: string): SharedClassRecord | null 
       });
     }
   }
+
+  // 5. Match by ID, Name, or Mapel
+  const byNameOrId = list.find(
+    (c) =>
+      c.id.toLowerCase() === clean ||
+      c.name.toLowerCase() === clean ||
+      (c.nama_kelas && c.nama_kelas.toLowerCase() === clean) ||
+      (c.mapel && c.mapel.toLowerCase() === clean)
+  );
+  if (byNameOrId) return byNameOrId;
 
   return null;
 }

@@ -3,8 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import StudentDashboardClient from "./StudentDashboardClient";
 import { normalizeMapel } from "@/lib/mapel";
-import { isClassDeleted, isClassArchived } from "@/lib/shared-classes";
-import { StudentDashboardProps, SekolahData, PeerStudent, ClassroomCardItem } from "./types";
+import { isClassDeleted, isClassArchived, getAllSharedClasses } from "@/lib/shared-classes";
+import { StudentDashboardProps, SekolahData, PeerStudent, ClassroomCardItem, deduplicateClasses } from "./types";
 
 export default async function SiswaDashboardPage() {
   const supabase = await createClient();
@@ -682,11 +682,11 @@ export default async function SiswaDashboardPage() {
 
         classesData = [
           {
-            id: mathClass?.id || "class_matematika",
+            id: "mat-8",
             nama_kelas: "Matematika",
             nama_guru: namaGuru,
             foto_guru: fotoGuru,
-            banner_color: "#4338CA",
+            banner_color: "#1967D2",
             banner_pattern: "matematika" as const,
           },
         ];
@@ -708,15 +708,18 @@ export default async function SiswaDashboardPage() {
   ) {
     classesData = [
       {
-        id: "class_matematika",
+        id: "mat-8",
         nama_kelas: "Matematika",
         nama_guru: "Ibu Rani Kamayasha, S.Pd.",
         foto_guru: null,
-        banner_color: "#4338CA",
+        banner_color: "#1967D2",
         banner_pattern: "matematika",
       },
     ];
   }
+
+  // Pastikan deduplikasi mutlak agar mapel tidak pernah double
+  classesData = deduplicateClasses(classesData);
 
   return (
     <Suspense fallback={null}>

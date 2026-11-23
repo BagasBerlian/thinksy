@@ -378,20 +378,24 @@ export default function ManagementKelasTabScreen({
 
     const mapped: ClassroomSubject[] = filteredCustom.map((c) => {
       const isIpa = (c.name || "").toLowerCase().includes("ipa") || (c.mapel || "").toLowerCase().includes("ipa");
-      const isMat = c.id === "mat-8" || (c.name || "").toLowerCase().includes("matematika (kelas 8)");
+      const isDefaultMat = c.id === "mat-8";
+      const isDefaultIpa = c.id === "ipa-8";
       const addedBabs = classBabsMap[c.id] || [];
 
       // Tentukan bab bawaan:
-      // mat-8 memiliki 6 bab kurikulum merdeka, ipa-8 memiliki 5 bab kurikulum sains.
-      // Kelas baru buatan guru (misal: "Coding", dsb) benar-benar mulai dari 0 bab sampai guru menambahkannya.
+      // Hanya kelas bawaan sistem (mat-8 & ipa-8) yang memiliki bab awal kurikulum.
+      // Seluruh kelas baru buatan guru (apapun namanya: Coding, Matematika baru, IPA baru, dsb)
+      // DIJAMIN 100% mulai dari 0 bab bersih, hanya memiliki tombol "+ Buat Bab Pertama" / "+ Bab".
       let baseBabs: ClassroomSubject["babs"] = [];
-      if (isMat) {
+      if (isDefaultMat) {
         baseBabs = CLASSROOM_SUBJECTS[0]?.babs || [];
-      } else if (c.id === "ipa-8" || isIpa) {
+      } else if (isDefaultIpa) {
         baseBabs = (IPA_BABS as ClassroomSubject["babs"]) || [];
       }
 
-      const finalBabs = addedBabs.length > 0 ? [...baseBabs, ...addedBabs] : baseBabs;
+      const finalBabs = isDefaultMat || isDefaultIpa
+        ? (addedBabs.length > 0 ? [...baseBabs, ...addedBabs] : baseBabs)
+        : addedBabs;
 
       return {
         id: c.id,

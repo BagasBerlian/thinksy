@@ -71,17 +71,24 @@ export default function JoinClassModal({
       }
     } catch {}
 
-    const isIpa = token.toLowerCase().startsWith("ipa") || token.toLowerCase().includes("ipa");
+    const cleanLower = token.toLowerCase();
+    const isIpa = cleanLower.startsWith("ipa") || cleanLower.includes("ipa");
+    const isCoding = cleanLower.startsWith("cdn") || cleanLower.includes("coding") || cleanLower.includes("informatika");
+
     const fallbackClass = registeredClass || {
-      id: isIpa ? "ipa-8" : "class_matematika_8",
-      nama_kelas: isIpa ? "IPA (Ilmu Pengetahuan Alam)" : "Matematika (Kelas 8)",
+      id: isIpa ? "ipa-8" : isCoding ? "class-coding-9753" : "mat-8",
+      nama_kelas: isIpa ? "IPA (Ilmu Pengetahuan Alam)" : isCoding ? "Coding" : "Matematika (Kelas 8)",
       nama_guru: "Ibu Siti Rahmawati, M.Pd.",
-      mata_pelajaran: isIpa ? "IPA" : "Matematika",
-      ruang: isIpa ? "Lab IPA" : "Ruang 8-A",
-      kode_kelas: token || (isIpa ? "ipa8xpk" : "mtk8xpk"),
-      banner_color: isIpa ? "#0F9D58" : "#1967D2",
-      banner_pattern: isIpa ? "science" : "matematika",
-      bgGradient: isIpa ? "from-emerald-600 via-teal-600 to-slate-950" : "from-blue-700 via-indigo-700 to-slate-900",
+      mata_pelajaran: isIpa ? "IPA" : isCoding ? "Coding" : "Matematika",
+      ruang: isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A",
+      kode_kelas: token || (isIpa ? "ipa8xpk" : isCoding ? "cdn8cuv" : "mtk8xpk"),
+      banner_color: isIpa ? "#0F9D58" : isCoding ? "#2563EB" : "#1967D2",
+      banner_pattern: isIpa ? "science" : isCoding ? "tech" : "matematika",
+      bgGradient: isIpa
+        ? "from-emerald-600 via-teal-600 to-slate-950"
+        : isCoding
+        ? "from-blue-600 via-indigo-600 to-slate-950"
+        : "from-blue-700 via-indigo-700 to-slate-900",
     };
 
     setIsLoading(false);

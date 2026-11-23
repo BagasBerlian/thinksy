@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
+import { deduplicateClasses } from "../../types";
 
 export type ClassroomViewMode =
   | "home"
@@ -179,9 +180,10 @@ export default function ClassroomSidebar({
                 )}
               </button>
 
-              {/* Dynamic Enrolled Classes List (Matematika, IPA, dll.) */}
+              {/* Dynamic Enrolled Classes List (Matematika, IPA, Coding, dll.) */}
               {(() => {
-                const displayList = Array.isArray(enrolledClasses) ? enrolledClasses : [];
+                const rawList = Array.isArray(enrolledClasses) ? enrolledClasses : [];
+                const displayList = deduplicateClasses(rawList);
                 if (displayList.length === 0) {
                   return (
                     <div className="px-3 py-2 text-[11px] text-slate-400 italic">
@@ -191,21 +193,27 @@ export default function ClassroomSidebar({
                 }
 
                 return displayList.map((cls: any, idx: number) => {
-                  const isIpa =
-                    (cls.nama_kelas || "").toLowerCase().includes("ipa") ||
-                    (cls.mata_pelajaran || "").toLowerCase().includes("ipa");
-                  const subjectKey = cls.mata_pelajaran || cls.nama_kelas || (isIpa ? "IPA" : "Matematika");
+                  const rawName = (cls.nama_kelas || cls.name || "").toLowerCase();
+                  const rawSubj = (cls.mata_pelajaran || cls.mapel || "").toLowerCase();
+                  const isIpa = rawName.includes("ipa") || rawSubj.includes("ipa");
+                  const isCoding = rawName.includes("coding") || rawSubj.includes("coding") || rawName.includes("informatika");
+                  const subjectKey = cls.mata_pelajaran || cls.mapel || cls.nama_kelas || (isIpa ? "IPA" : isCoding ? "Coding" : "Matematika");
                   const isSelected =
                     activeView === "matematika" &&
                     ((selectedClassId && cls.id && selectedClassId === cls.id) ||
                       selectedSubject === subjectKey ||
-                      (isIpa ? selectedSubject === "IPA" : false));
+                      (isIpa ? selectedSubject === "IPA" : false) ||
+                      (isCoding ? selectedSubject === "Coding" : false));
 
-                  const badgeLetter = (cls.nama_kelas || cls.mata_pelajaran || (isIpa ? "I" : "M")).charAt(0).toUpperCase();
+                  const badgeLetter = (cls.nama_kelas || cls.mata_pelajaran || (isIpa ? "I" : isCoding ? "C" : "M")).charAt(0).toUpperCase();
                   const badgeBg = isIpa
                     ? isSelected
                       ? "bg-white text-emerald-600"
                       : "bg-emerald-600 text-white"
+                    : isCoding
+                    ? isSelected
+                      ? "bg-white text-blue-600"
+                      : "bg-blue-600 text-white"
                     : isSelected
                     ? "bg-white text-[#4C75F2]"
                     : "bg-blue-600 text-white";
@@ -214,11 +222,15 @@ export default function ClassroomSidebar({
                     ? isSelected
                       ? "bg-white/20 text-white"
                       : "bg-emerald-100 text-emerald-700"
+                    : isCoding
+                    ? isSelected
+                      ? "bg-white/20 text-white"
+                      : "bg-blue-100 text-blue-700"
                     : isSelected
                     ? "bg-white/20 text-white"
                     : "bg-blue-100 text-blue-700";
 
-                  const title = cls.nama_kelas || (isIpa ? "IPA (Ilmu Pengetahuan Alam)" : t.mathGrade8);
+                  const title = cls.nama_kelas || (isIpa ? "IPA (Ilmu Pengetahuan Alam)" : isCoding ? "Coding" : t.mathGrade8);
 
                   return (
                     <button

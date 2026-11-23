@@ -14,6 +14,7 @@ import {
   NotificationItem,
   ToastNotificationData,
   AgendaAkademikItem,
+  deduplicateClasses,
 } from "./types";
 
 // Sub-components
@@ -125,7 +126,9 @@ export default function StudentDashboardClient({
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isJoinClassModalOpen, setIsJoinClassModalOpen] = useState(false);
-  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(classesData || []);
+  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(() =>
+    deduplicateClasses(classesData || [])
+  );
   const [isGamesModalOpen, setIsGamesModalOpen] = useState(false);
   const [isGlobalChatOpen, setIsGlobalChatOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -134,7 +137,7 @@ export default function StudentDashboardClient({
 
   // Sync joined classes from localStorage on mount & dengarkan event kelas baru / kelas dihapus
   useEffect(() => {
-    // 1. Inisialisasi awal dari localStorage
+    // 1. Inisialisasi awal dari localStorage dengan deduplikasi ketat
     try {
       const saved =
         localStorage.getItem("thinksy_joined_classes") ||
@@ -143,9 +146,12 @@ export default function StudentDashboardClient({
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setEnrolledClasses((prev) => {
-            const existingIds = new Set(prev.map((c: any) => c.id));
-            const toAdd = parsed.filter((c: any) => !existingIds.has(c.id));
-            return [...toAdd, ...prev];
+            const merged = deduplicateClasses([...parsed, ...prev]);
+            try {
+              localStorage.setItem("thinksy_joined_classes", JSON.stringify(merged));
+              localStorage.setItem("thinksy_permanent_classes", JSON.stringify(merged));
+            } catch {}
+            return merged;
           });
         }
       }
@@ -171,12 +177,13 @@ export default function StudentDashboardClient({
           return true;
         });
 
+        const dedupedNext = deduplicateClasses(next);
         try {
-          localStorage.setItem("thinksy_joined_classes", JSON.stringify(next));
-          localStorage.setItem("thinksy_permanent_classes", JSON.stringify(next));
+          localStorage.setItem("thinksy_joined_classes", JSON.stringify(dedupedNext));
+          localStorage.setItem("thinksy_permanent_classes", JSON.stringify(dedupedNext));
         } catch {}
 
-        return next;
+        return dedupedNext;
       });
 
       // Jika sedang membuka kelas yang baru saja dihapus atau diarsipkan, kembalikan ke home
@@ -206,29 +213,51 @@ export default function StudentDashboardClient({
           const archivedIds: string[] = (data.archivedClassIds || []).map((a: string) => a.toLowerCase());
           const inactiveIds = [...deletedIds, ...archivedIds];
 
-          if (inactiveIds.length > 0) {
-            setEnrolledClasses((prev) => {
-              const cleaned = prev.filter((c: any) => {
-                const cId = (c.id || "").toLowerCase();
-                const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
-                const cName = (c.nama_kelas || "").toLowerCase();
-                const isInactive = inactiveIds.some(
-                  (d) =>
-                    d === cId ||
-                    cId.includes(d) ||
-                    (cCode && (d === cCode || cCode.includes(d))) ||
-                    (cName && (d === cName || cName.includes(d)))
-                );
-                return !isInactive;
-              });
-
-              try {
-                localStorage.setItem("thinksy_joined_classes", JSON.stringify(cleaned));
-                localStorage.setItem("thinksy_permanent_classes", JSON.stringify(cleaned));
-              } catch {}
-              return cleaned;
+          setEnrolledClasses((prev) => {
+            const activePrev = prev.filter((c: any) => {
+              const cId = (c.id || "").toLowerCase();
+              const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
+              const cName = (c.nama_kelas || c.name || "").toLowerCase();
+              const isInactive = inactiveIds.some(
+                (d) =>
+                  d === cId ||
+                  cId.includes(d) ||
+                  (cCode && (d === cCode || cCode.includes(d))) ||
+                  (cName && (d === cName || cName.includes(d)))
+              );
+              return !isInactive;
             });
-          }
+
+            // Sinkronkan metadata terbaru dari server (nama kelas, guru, tema) jika tersedia
+            if (data.classes && Array.isArray(data.classes)) {
+              data.classes.forEach((sc: any) => {
+                const scId = (sc.id || "").toLowerCase();
+                const scCode = (sc.kode_kelas || sc.subjectCode || "").toLowerCase();
+                const targetIdx = activePrev.findIndex((c: any) => {
+                  const cId = (c.id || "").toLowerCase();
+                  const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
+                  return cId === scId || (scCode && cCode === scCode);
+                });
+                if (targetIdx !== -1) {
+                  activePrev[targetIdx] = {
+                    ...activePrev[targetIdx],
+                    nama_kelas: sc.nama_kelas || sc.name || activePrev[targetIdx].nama_kelas,
+                    mata_pelajaran: sc.mata_pelajaran || sc.mapel || activePrev[targetIdx].mata_pelajaran,
+                    banner_color: sc.banner_color || sc.themeColor || activePrev[targetIdx].banner_color,
+                    banner_pattern: sc.banner_pattern || sc.bannerIllustration || activePrev[targetIdx].banner_pattern,
+                    bgGradient: sc.bgGradient || activePrev[targetIdx].bgGradient,
+                  };
+                }
+              });
+            }
+
+            const cleaned = deduplicateClasses(activePrev);
+            try {
+              localStorage.setItem("thinksy_joined_classes", JSON.stringify(cleaned));
+              localStorage.setItem("thinksy_permanent_classes", JSON.stringify(cleaned));
+            } catch {}
+            return cleaned;
+          });
         }
 
         // Cek juga apakah ada permohonan unenroll yang sudah disetujui guru
@@ -254,8 +283,12 @@ export default function StudentDashboardClient({
       if (e.detail?.classData) {
         const newCls = e.detail.classData;
         setEnrolledClasses((prev) => {
-          if (prev.some((c: any) => c.id === newCls.id)) return prev;
-          return [newCls, ...prev];
+          const merged = deduplicateClasses([newCls, ...prev]);
+          try {
+            localStorage.setItem("thinksy_joined_classes", JSON.stringify(merged));
+            localStorage.setItem("thinksy_permanent_classes", JSON.stringify(merged));
+          } catch {}
+          return merged;
         });
       }
     };
@@ -1389,29 +1422,34 @@ export default function StudentDashboardClient({
   };
 
   const handleJoinClassSuccess = (newClass: any) => {
-    const isIpa =
-      (newClass.nama_kelas || "").toLowerCase().includes("ipa") ||
-      (newClass.mata_pelajaran || "").toLowerCase().includes("ipa");
+    const rawName = (newClass.nama_kelas || newClass.name || "").toLowerCase();
+    const rawSubj = (newClass.mata_pelajaran || newClass.mapel || "").toLowerCase();
+
+    const isIpa = rawName.includes("ipa") || rawSubj.includes("ipa");
+    const isCoding = rawName.includes("coding") || rawSubj.includes("coding") || rawName.includes("informatika") || rawSubj.includes("informatika");
+
+    const effectiveMapel =
+      newClass.mata_pelajaran ||
+      newClass.mapel ||
+      (isIpa ? "IPA" : isCoding ? "Coding" : newClass.nama_kelas || newClass.name || "Matematika");
 
     const formattedClass = {
       id: newClass.id || `class-${Date.now()}`,
-      nama_kelas: newClass.nama_kelas,
-      nama_guru: newClass.nama_guru || "Ibu Siti Rahmawati, M.Pd.",
-      mata_pelajaran: newClass.mata_pelajaran || (isIpa ? "IPA" : "Matematika"),
-      ruang: newClass.ruang || (isIpa ? "Lab IPA" : "Ruang 8-A"),
-      kode_kelas: newClass.kode_kelas || newClass.subjectCode || (isIpa ? "ipa8xpk" : "mtk8xpk"),
-      banner_color: newClass.banner_color || newClass.themeColor || (isIpa ? "#0F9D58" : "#1967D2"),
-      banner_pattern: newClass.banner_pattern || newClass.bannerIllustration || (isIpa ? "science" : "matematika"),
-      bgGradient: newClass.bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : "from-blue-700 via-indigo-700 to-slate-900"),
+      nama_kelas: newClass.nama_kelas || newClass.name || effectiveMapel,
+      nama_guru: newClass.nama_guru || newClass.teacherName || "Ibu Siti Rahmawati, M.Pd.",
+      mata_pelajaran: effectiveMapel,
+      ruang: newClass.ruang || newClass.room || (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A"),
+      kode_kelas: newClass.kode_kelas || newClass.subjectCode || (isIpa ? "ipa8xpk" : isCoding ? "cdn8cuv" : "mtk8xpk"),
+      banner_color: newClass.banner_color || newClass.themeColor || (isIpa ? "#0F9D58" : isCoding ? "#2563EB" : "#1967D2"),
+      banner_pattern: newClass.banner_pattern || newClass.bannerIllustration || (isIpa ? "science" : isCoding ? "tech" : "matematika"),
+      bgGradient: newClass.bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : isCoding ? "from-blue-600 via-indigo-600 to-slate-950" : "from-blue-700 via-indigo-700 to-slate-900"),
       bannerPhotoUrl: newClass.bannerPhotoUrl || "",
       bannerType: newClass.bannerPhotoUrl ? "photo" : (newClass.bannerType || "illustration"),
-      description: newClass.description || `Kelas ${newClass.nama_kelas}`,
+      description: newClass.description || `Kelas ${newClass.nama_kelas || effectiveMapel}`,
     };
 
     setEnrolledClasses((prev) => {
-      const existingIds = new Set(prev.map((c: any) => c.id));
-      if (existingIds.has(formattedClass.id)) return prev;
-      const next = [formattedClass, ...prev];
+      const next = deduplicateClasses([formattedClass, ...prev]);
       try {
         localStorage.setItem("thinksy_joined_classes", JSON.stringify(next));
         localStorage.setItem("thinksy_permanent_classes", JSON.stringify(next));
