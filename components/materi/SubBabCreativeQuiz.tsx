@@ -13,6 +13,7 @@ import {
   ChevronUp,
   BookOpen,
 } from "lucide-react";
+import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
 
 export interface QuizOption {
   text: string;
@@ -371,11 +372,11 @@ export default function SubBabCreativeQuiz({
         <div className="py-4 space-y-3">
           <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
             <span className="font-bold text-blue-700 dark:text-blue-400 mr-1.5">📖 Kasus Nyata:</span>
-            {quiz.scenario}
+            <MarkdownRenderer content={quiz.scenario} isCompact inline />
           </div>
 
           <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-relaxed">
-            {quiz.problem}
+            <MarkdownRenderer content={quiz.problem} isCompact inline />
           </div>
         </div>
 
@@ -406,7 +407,9 @@ export default function SubBabCreativeQuiz({
                     <span className="w-5 h-5 rounded-full bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                       {hIdx + 1}
                     </span>
-                    <p className="leading-relaxed">{hint}</p>
+                    <div className="leading-relaxed flex-1">
+                      <MarkdownRenderer content={hint} isCompact inline />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -486,7 +489,9 @@ export default function SubBabCreativeQuiz({
                   >
                     {isThisSelected && opt.isCorrect ? <Check className="w-3.5 h-3.5" /> : letter}
                   </span>
-                  <span className="text-xs font-medium leading-snug pt-0.5">{opt.text}</span>
+                  <div className="text-xs font-medium leading-snug pt-0.5 flex-1">
+                    <MarkdownRenderer content={opt.text} isCompact inline />
+                  </div>
                 </button>
               );
             })}
@@ -502,7 +507,9 @@ export default function SubBabCreativeQuiz({
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   <span>Hebat! Penalaranmu Benar & Tepat!</span>
                 </div>
-                <p className="leading-relaxed">{quiz.explanation}</p>
+                <div className="leading-relaxed">
+                  <MarkdownRenderer content={quiz.explanation} isCompact />
+                </div>
                 <div className="pt-2 flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                   <span>✓ Sub-bab ini telah berhasil kamu pahami dengan tuntas.</span>
                   <button
@@ -520,7 +527,9 @@ export default function SubBabCreativeQuiz({
                   <Lightbulb className="w-4 h-4 text-amber-600" />
                   <span>Petunjuk Bimbingan Berpikir:</span>
                 </div>
-                <p className="leading-relaxed">{quiz.options[selectedIdx].feedback}</p>
+                <div className="leading-relaxed">
+                  <MarkdownRenderer content={quiz.options[selectedIdx].feedback} isCompact />
+                </div>
                 <div className="pt-1">
                   <button
                     type="button"

@@ -1508,7 +1508,11 @@ export default function ExamRoomClient({
                             </span>
                           </div>
                           <div className="text-xs sm:text-sm text-emerald-950 font-semibold leading-relaxed">
-                            {q.kunci_jawaban || "Konsep jawaban rujukan mengacu pada materi inti capaian pembelajaran kurikulum."}
+                            <MarkdownRenderer
+                              content={q.kunci_jawaban || "Konsep jawaban rujukan mengacu pada materi inti capaian pembelajaran kurikulum."}
+                              isCompact
+                              inline
+                            />
                           </div>
                         </div>
 
@@ -1519,7 +1523,7 @@ export default function ExamRoomClient({
                               <span>Analisis & Koreksi AI Guru:</span>
                             </div>
                             <div className="text-xs text-amber-950 font-medium leading-relaxed">
-                              {ans.koreksiAi}
+                              <MarkdownRenderer content={ans.koreksiAi} isCompact />
                             </div>
                           </div>
                         )}

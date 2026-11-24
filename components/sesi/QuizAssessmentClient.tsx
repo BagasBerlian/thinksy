@@ -757,7 +757,11 @@ export default function QuizAssessmentClient({
                                   </span>
                                 </div>
                                 <div className="text-xs sm:text-sm font-extrabold text-emerald-950 sm:text-right">
-                                  {correctOpt?.teksOpsi || currentQ.kunciJawaban || "Opsi Benar"}
+                                  <MarkdownRenderer
+                                    content={correctOpt?.teksOpsi || currentQ.kunciJawaban || "Opsi Benar"}
+                                    isCompact
+                                    inline
+                                  />
                                 </div>
                               </div>
 
@@ -772,7 +776,7 @@ export default function QuizAssessmentClient({
                                     content={
                                       currentQ.pembahasan ||
                                       correctOpt?.alasanSalah ||
-                                      `Kunci jawaban yang tepat adalah opsi ${correctLetter} ("${correctOpt?.teksOpsi}"). Pilihan ini merupakan prinsip fundamental pada materi pembelajaran ini untuk memahami konsep dan menyelesaikan persoalan secara kontekstual.`
+                                      `Kunci jawaban yang tepat adalah opsi ${correctLetter} (${correctOpt?.teksOpsi || "opsi rujukan"}). Pilihan ini merupakan prinsip fundamental pada materi pembelajaran ini untuk memahami konsep dan menyelesaikan persoalan secara kontekstual.`
                                     }
                                   />
                                 </div>
@@ -801,7 +805,7 @@ export default function QuizAssessmentClient({
                                   <MarkdownRenderer
                                     content={
                                       currentQ.pembahasan ||
-                                      `Pilihan Anda pada opsi ${correctLetter} ("${correctOpt?.teksOpsi}") sangat tepat sesuai kaidah konsep capaian pembelajaran materi ini.`
+                                      `Pilihan Anda pada opsi ${correctLetter} (${correctOpt?.teksOpsi || "opsi rujukan"}) sangat tepat sesuai kaidah konsep capaian pembelajaran materi ini.`
                                     }
                                   />
                                 </div>

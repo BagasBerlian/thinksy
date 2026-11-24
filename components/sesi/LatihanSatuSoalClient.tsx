@@ -434,7 +434,7 @@ export default function LatihanSatuSoalClient({
                                 : "border-rose-200 text-rose-800"
                             }`}
                           >
-                            <p>{currentFeedback.alasanSalah}</p>
+                            <MarkdownRenderer content={currentFeedback.alasanSalah} isCompact />
                           </div>
                         )}
                     </div>

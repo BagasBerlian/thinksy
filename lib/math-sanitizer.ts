@@ -56,6 +56,10 @@ export function sanitizeMathContent(content: string): string {
 
   masked = masked.replace(/(?:\b\d+\s*)?\\text\{[^{}]+\}(?:\^[0-9a-zA-Z]+|\^\{[^{}]+\})?/g, (m) => protect(`$${m.trim()}$`));
 
+  // Tangani ekspresi bilangan berpangkat / aljabar mandiri dengan tanda pangkat ^ di luar blok
+  const powerExprRegex = /(?<![\$\w\\])([a-zA-Z0-9]+(?:\^[0-9a-zA-Z]+|\^\{[^{}]+\})(?:\s*[=+\-×*\/]\s*[a-zA-Z0-9]+(?:\^[0-9a-zA-Z]+|\^\{[^{}]+\})*)*(?:\s*=\s*[a-zA-Z0-9]+)?)(?![\$\w])/g;
+  masked = masked.replace(powerExprRegex, (m) => protect(`$${m.trim()}$`));
+
   // 4. Deteksi apakah ada baris yang memuat sintaks formula LaTeX yang belum dibungkus $
   const hasLatexRegex = /\\(?:frac|sqrt|text|times|div|pm|cdot|circ|degree|angle|Delta|alpha|beta|theta|pi|sum|int|le|ge|neq|approx|implies)\b/;
 

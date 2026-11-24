@@ -283,7 +283,7 @@ export default function ExamResultClient({
                             rev.isCorrect ? "text-slate-900" : "text-rose-900"
                           }`}
                         >
-                          {rev.studentAnswer}
+                          <MarkdownRenderer content={rev.studentAnswer || "-"} isCompact inline />
                         </div>
                       </div>
 
@@ -292,7 +292,7 @@ export default function ExamResultClient({
                           Kunci Jawaban / Kriteria
                         </div>
                         <div className="font-bold text-slate-900 leading-relaxed">
-                          {rev.correctAnswer}
+                          <MarkdownRenderer content={rev.correctAnswer || "-"} isCompact inline />
                         </div>
                       </div>
                     </div>

@@ -11,14 +11,41 @@ interface MarkdownRendererProps {
   content: string;
   className?: string;
   isCompact?: boolean;
+  inline?: boolean;
 }
 
 export default function MarkdownRenderer({
   content,
   className,
   isCompact = false,
+  inline = false,
 }: MarkdownRendererProps) {
   const sanitizedContent = sanitizeMathContent(content);
+
+  if (inline) {
+    return (
+      <span className={`inline text-inherit font-sans [&>p]:inline [&>p]:mb-0 [&>p]:leading-normal ${className || ""}`}>
+        <ReactMarkdown
+          remarkPlugins={[remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          components={{
+            p: ({ node, ...props }) => <span className="inline text-inherit" {...props} />,
+            code: ({ node, className, children, ...props }) => (
+              <code
+                className="py-0.5 px-1 rounded-md bg-black/5 dark:bg-white/10 font-mono text-xs text-inherit"
+                {...props}
+              >
+                {children}
+              </code>
+            ),
+          }}
+        >
+          {sanitizedContent}
+        </ReactMarkdown>
+      </span>
+    );
+  }
+
   return (
     <div
       className={`prose prose-slate max-w-none text-inherit font-sans ${

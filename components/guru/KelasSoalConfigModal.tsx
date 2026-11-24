@@ -657,7 +657,9 @@ export default function KelasSoalConfigModal({
                                       <span className="w-4 h-4 bg-zinc-200 text-zinc-800 text-[10px] font-bold flex items-center justify-center">
                                         {label}
                                       </span>
-                                      <span className="truncate">{o.teks_opsi}</span>
+                                      <span className="truncate">
+                                        <MarkdownRenderer content={o.teks_opsi} isCompact inline />
+                                      </span>
                                       {o.benar && <Check className="w-3 h-3 text-zinc-900 ml-auto" />}
                                     </div>
                                   );
@@ -667,7 +669,8 @@ export default function KelasSoalConfigModal({
 
                             {q.tipe_soal === "esai" && (
                               <div className="p-2 bg-zinc-50 border border-zinc-200 text-xs font-mono text-zinc-800">
-                                <span className="text-zinc-500 font-bold">KUNCI JAWABAN:</span> {q.kunci_jawaban || "-"}
+                                <span className="text-zinc-500 font-bold">KUNCI JAWABAN:</span>{" "}
+                                <MarkdownRenderer content={q.kunci_jawaban || "-"} isCompact inline />
                               </div>
                             )}
                           </div>
