@@ -55,10 +55,9 @@ export function getArchivedClassIds(): string[] {
   const records = getArchivedClassRecords();
   const ids: string[] = [];
   for (const r of records) {
-    if (r.id) ids.push(r.id.toLowerCase());
-    if (r.subjectCode) ids.push(r.subjectCode.toLowerCase());
-    if (r.kode_kelas) ids.push(r.kode_kelas.toLowerCase());
-    if (r.name) ids.push(r.name.toLowerCase());
+    if (r.id) ids.push(r.id.toLowerCase().trim());
+    if (r.subjectCode) ids.push(r.subjectCode.toLowerCase().trim());
+    if (r.kode_kelas) ids.push(r.kode_kelas.toLowerCase().trim());
   }
   return Array.from(new Set(ids));
 }
@@ -67,7 +66,7 @@ export function isClassArchived(identifier: string): boolean {
   if (!identifier) return false;
   const clean = identifier.toLowerCase().trim();
   const archived = getArchivedClassIds();
-  return archived.some((a) => a === clean || (a.length > 3 && clean.includes(a)));
+  return archived.includes(clean);
 }
 
 export function archiveSharedClass(classIdOrCode: string): boolean {
@@ -165,10 +164,9 @@ export function getDeletedClassIds(): string[] {
   const records = getDeletedClassRecords();
   const ids: string[] = [];
   for (const r of records) {
-    if (r.id) ids.push(r.id.toLowerCase());
-    if (r.subjectCode) ids.push(r.subjectCode.toLowerCase());
-    if (r.kode_kelas) ids.push(r.kode_kelas.toLowerCase());
-    if (r.name) ids.push(r.name.toLowerCase());
+    if (r.id) ids.push(r.id.toLowerCase().trim());
+    if (r.subjectCode) ids.push(r.subjectCode.toLowerCase().trim());
+    if (r.kode_kelas) ids.push(r.kode_kelas.toLowerCase().trim());
   }
   return Array.from(new Set(ids));
 }
@@ -177,7 +175,7 @@ export function isClassDeleted(identifier: string): boolean {
   if (!identifier) return false;
   const clean = identifier.toLowerCase().trim();
   const deleted = getDeletedClassIds();
-  return deleted.some((d) => d === clean || (d.length > 3 && clean.includes(d)));
+  return deleted.includes(clean);
 }
 
 export const DEFAULT_CLASSES: SharedClassRecord[] = [

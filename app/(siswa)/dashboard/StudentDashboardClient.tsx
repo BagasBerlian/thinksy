@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
 import {
@@ -126,22 +126,69 @@ export default function StudentDashboardClient({
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isJoinClassModalOpen, setIsJoinClassModalOpen] = useState(false);
-  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(() =>
-    deduplicateClasses(classesData || [])
-  );
+  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved =
+          localStorage.getItem("thinksy_permanent_classes") ||
+          localStorage.getItem("thinksy_joined_classes");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return deduplicateClasses([...parsed, ...(classesData || [])]);
+          }
+        }
+      } catch {}
+    }
+    return deduplicateClasses(classesData || []);
+  });
   const [isGamesModalOpen, setIsGamesModalOpen] = useState(false);
   const [isGlobalChatOpen, setIsGlobalChatOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
 
+  // Helper untuk menghapus kelas yang dihapus atau di-unenroll (hanya berdasarkan ID atau kode unik)
+  const removeClassById = useCallback((classIdOrCode: string) => {
+    if (!classIdOrCode) return;
+    const clean = classIdOrCode.toLowerCase().trim();
+
+    setEnrolledClasses((prev) => {
+      const next = prev.filter((c: any) => {
+        const cId = (c.id || "").toLowerCase().trim();
+        const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase().trim();
+
+        if (cId === clean || (cCode && cCode === clean)) return false;
+        return true;
+      });
+
+      const dedupedNext = deduplicateClasses(next);
+      try {
+        localStorage.setItem("thinksy_joined_classes", JSON.stringify(dedupedNext));
+        localStorage.setItem("thinksy_permanent_classes", JSON.stringify(dedupedNext));
+      } catch {}
+
+      return dedupedNext;
+    });
+
+    // Jika sedang membuka kelas yang baru saja dihapus atau diarsipkan, kembalikan ke home
+    setSelectedSubjectClass((prevSubj) => {
+      const prevClean = (prevSubj || "").toLowerCase().trim();
+      if (prevClean === clean) {
+        setClassroomView("home");
+        return "Matematika";
+      }
+      return prevSubj;
+    });
+  }, []);
+
   // Sync joined classes from localStorage on mount & dengarkan event kelas baru / kelas dihapus
   useEffect(() => {
     // 1. Inisialisasi awal dari localStorage dengan deduplikasi ketat
     try {
       const saved =
-        localStorage.getItem("thinksy_joined_classes") ||
-        localStorage.getItem("thinksy_permanent_classes");
+        localStorage.getItem("thinksy_permanent_classes") ||
+        localStorage.getItem("thinksy_joined_classes");
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -157,86 +204,35 @@ export default function StudentDashboardClient({
       }
     } catch {}
 
-    // Helper untuk menghapus kelas yang dihapus atau di-unenroll
-    const removeClassById = (classIdOrCode: string) => {
-      if (!classIdOrCode) return;
-      const clean = classIdOrCode.toLowerCase().trim();
-
-      setEnrolledClasses((prev) => {
-        const next = prev.filter((c: any) => {
-          const cId = (c.id || "").toLowerCase();
-          const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
-          const cName = (c.nama_kelas || "").toLowerCase();
-          const cSubj = (c.mata_pelajaran || "").toLowerCase();
-
-          if (cId === clean || cId.includes(clean) || clean.includes(cId)) return false;
-          if (cCode && (cCode === clean || cCode.includes(clean) || clean.includes(cCode))) return false;
-          if (cName && (cName === clean || clean.includes(cName))) return false;
-          if (clean.includes("ipa") && (cId.includes("ipa") || cSubj.includes("ipa") || cName.includes("ipa"))) return false;
-          if (clean.includes("mat") && (cId.includes("mat") || cSubj.includes("mat") || cName.includes("mat"))) return false;
-          return true;
-        });
-
-        const dedupedNext = deduplicateClasses(next);
-        try {
-          localStorage.setItem("thinksy_joined_classes", JSON.stringify(dedupedNext));
-          localStorage.setItem("thinksy_permanent_classes", JSON.stringify(dedupedNext));
-        } catch {}
-
-        return dedupedNext;
-      });
-
-      // Jika sedang membuka kelas yang baru saja dihapus atau diarsipkan, kembalikan ke home
-      setSelectedSubjectClass((prevSubj) => {
-        const prevClean = (prevSubj || "").toLowerCase();
-        if (
-          prevClean === clean ||
-          prevClean.includes(clean) ||
-          clean.includes(prevClean) ||
-          (clean.includes("ipa") && prevClean.includes("ipa")) ||
-          (clean.includes("mat") && prevClean.includes("mat"))
-        ) {
-          setClassroomView("home");
-          return "Matematika";
-        }
-        return prevSubj;
-      });
-    };
-
     // 2. Sinkronisasi dengan server: hapus kelas yang sudah di-blacklist/dihapus atau diarsipkan/di-unenroll guru
     async function syncClassesWithServer() {
       try {
         const res = await fetch("/api/classroom/classes");
         if (res.ok) {
           const data = await res.json();
-          const deletedIds: string[] = (data.deletedClassIds || []).map((d: string) => d.toLowerCase());
-          const archivedIds: string[] = (data.archivedClassIds || []).map((a: string) => a.toLowerCase());
-          const inactiveIds = [...deletedIds, ...archivedIds];
+          const deletedIds: string[] = (data.deletedClassIds || []).map((d: string) => d.toLowerCase().trim());
+          const archivedIds: string[] = (data.archivedClassIds || []).map((a: string) => a.toLowerCase().trim());
+          const inactiveIds = new Set([...deletedIds, ...archivedIds]);
 
           setEnrolledClasses((prev) => {
+            // HANYA filter kelas jika ID unik atau Kode Token kelas cocok persis dengan yang diarsipkan/dihapus
             const activePrev = prev.filter((c: any) => {
-              const cId = (c.id || "").toLowerCase();
-              const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
-              const cName = (c.nama_kelas || c.name || "").toLowerCase();
-              const isInactive = inactiveIds.some(
-                (d) =>
-                  d === cId ||
-                  cId.includes(d) ||
-                  (cCode && (d === cCode || cCode.includes(d))) ||
-                  (cName && (d === cName || cName.includes(d)))
-              );
-              return !isInactive;
+              const cId = (c.id || "").toLowerCase().trim();
+              const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase().trim();
+              if (cId && inactiveIds.has(cId)) return false;
+              if (cCode && inactiveIds.has(cCode)) return false;
+              return true;
             });
 
             // Sinkronkan metadata terbaru dari server (nama kelas, guru, tema) jika tersedia
             if (data.classes && Array.isArray(data.classes)) {
               data.classes.forEach((sc: any) => {
-                const scId = (sc.id || "").toLowerCase();
-                const scCode = (sc.kode_kelas || sc.subjectCode || "").toLowerCase();
+                const scId = (sc.id || "").toLowerCase().trim();
+                const scCode = (sc.kode_kelas || sc.subjectCode || "").toLowerCase().trim();
                 const targetIdx = activePrev.findIndex((c: any) => {
-                  const cId = (c.id || "").toLowerCase();
-                  const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase();
-                  return cId === scId || (scCode && cCode === scCode);
+                  const cId = (c.id || "").toLowerCase().trim();
+                  const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase().trim();
+                  return (scId && cId === scId) || (scCode && cCode === scCode);
                 });
                 if (targetIdx !== -1) {
                   activePrev[targetIdx] = {
@@ -260,15 +256,21 @@ export default function StudentDashboardClient({
           });
         }
 
-        // Cek juga apakah ada permohonan unenroll yang sudah disetujui guru
+        // Cek apakah ada permohonan leave/unenroll kelas KHUSUS untuk siswa ini yang sudah disetujui guru
+        const currentStudentId = userProfile?.id || "student-1";
+        const currentStudentName = (userProfile?.nama_lengkap || profileState?.nama_lengkap || studentName || "").toLowerCase().trim();
         const unres = await fetch("/api/classroom/unenroll-request");
         if (unres.ok) {
           const unData = await unres.json();
           if (unData.requests && Array.isArray(unData.requests)) {
-            const approvedReqs = unData.requests.filter((r: any) => r.status === "approved");
-            for (const req of approvedReqs) {
+            const myApprovedReqs = unData.requests.filter(
+              (r: any) =>
+                r.status === "approved" &&
+                (r.studentId === currentStudentId ||
+                  (r.studentName && r.studentName.toLowerCase().trim() === currentStudentName))
+            );
+            for (const req of myApprovedReqs) {
               if (req.classId) removeClassById(req.classId);
-              if (req.className) removeClassById(req.className);
             }
           }
         }
@@ -1529,23 +1531,31 @@ export default function StudentDashboardClient({
       console.warn("Failed to send unenroll request:", err);
     }
 
-    // 3. Dispatch event agar UI bereaksi langsung
+    // 3. Cabut kelas dari daftar aktif siswa (sesuai aturan: tetap ada kecuali siswa request leave)
+    removeClassById(classId);
+
+    // 4. Dispatch event agar UI bereaksi langsung
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("thinksy_unenroll_requested", {
           detail: { classId, className },
         })
       );
+      window.dispatchEvent(
+        new CustomEvent("thinksy_class_left", {
+          detail: { classId },
+        })
+      );
     }
 
-    // 4. Tampilkan Toast Pending Konfirmasi Guru
+    // 5. Tampilkan Toast Konfirmasi Keluar Kelas
     const isEn = getStoredLanguage() === "en";
     setToastNotification({
       show: true,
-      title: isEn ? "Request Submitted" : "Permintaan Dikirim",
+      title: isEn ? "Class Left" : "Berhasil Keluar Kelas",
       message: isEn
-        ? "Unenroll request submitted. Waiting for teacher's confirmation."
-        : "Permintaan keluar kelas telah dikirim. Menunggu konfirmasi dari guru pengampu.",
+        ? `You have requested to leave ${className}. The class has been removed from your dashboard.`
+        : `Permintaan keluar dari kelas ${className} telah diproses dan kelas telah dikeluarkan dari dashboard Anda.`,
       time: isEn ? "Just now" : "Baru saja",
       type: "info",
     });
