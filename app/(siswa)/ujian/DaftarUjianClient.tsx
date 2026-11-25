@@ -509,22 +509,16 @@ export default function DaftarUjianClient({
             </div>
           </div>
 
-          {/* Result Pill if Completed */}
-          {isDone && typeof exam.score === "number" && (
-            <div
-              className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-bold ${
-                isPassed
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-amber-50 text-amber-800 border-amber-200"
-              }`}
-            >
-              <span>Nilai Akhir:</span>
-              <div className="flex items-center gap-1.5 text-sm">
-                <span>{exam.score} / 100</span>
-                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-white/80">
-                  {isPassed ? "Tuntas (KKM)" : "Remedial"}
-                </span>
+          {/* Result Pill if Completed - Nilai hanya dilihat guru */}
+          {isDone && (
+            <div className="p-3 rounded-2xl border flex items-center justify-between text-xs font-bold bg-slate-50 text-slate-700 border-slate-200">
+              <div className="flex items-center gap-1.5 text-emerald-700">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Lembar Jawaban Terkumpul</span>
               </div>
+              <span className="text-[11px] font-semibold text-slate-500">
+                Nilai diperiksa Guru
+              </span>
             </div>
           )}
         </div>
@@ -564,10 +558,10 @@ export default function DaftarUjianClient({
           ) : isDone ? (
             <button
               onClick={() => handleOpenExam(exam)}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Lihat Hasil & Pembahasan</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>Lihat Tanda Terima Asesmen</span>
             </button>
           ) : (
             <button

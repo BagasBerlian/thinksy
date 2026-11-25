@@ -190,10 +190,12 @@ export default function ExamRoomClient({
     return null;
   });
 
-  // Timer state (30 Menit default jika ulangan)
-  const defaultSeconds = (ujian.durasi_menit || 30) * 60;
+  // Timer state (Sesuai settingan guru di ujian.durasi_menit)
+  const defaultSeconds = (Number(ujian.durasi_menit) || 60) * 60;
   const [remainingSeconds, setRemainingSeconds] = useState<number>(
-    initialRemainingSeconds !== undefined ? initialRemainingSeconds : defaultSeconds
+    initialRemainingSeconds !== undefined && initialRemainingSeconds > 0
+      ? initialRemainingSeconds
+      : defaultSeconds
   );
   const [isTimerWarning, setIsTimerWarning] = useState(false);
 
@@ -625,10 +627,15 @@ export default function ExamRoomClient({
     await handleSubmitExam();
   };
 
-  // Format Timer mm:ss
+  // Format Timer mm:ss atau hh:mm:ss
   const formatTime = (totalSeconds: number) => {
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
+    const safeSecs = Math.max(0, Math.floor(totalSeconds));
+    const hours = Math.floor(safeSecs / 3600);
+    const minutes = Math.floor((safeSecs % 3600) / 60);
+    const seconds = safeSecs % 60;
+    if (hours > 0) {
+      return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+    }
     return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
   };
 
@@ -716,19 +723,22 @@ export default function ExamRoomClient({
             </div>
             <ul className="text-xs text-slate-600 space-y-2 leading-relaxed list-disc list-inside">
               <li>
-                Durasi waktu pengerjaan: <strong>{ujian.durasi_menit} Menit</strong> (Dihitung oleh server).
+                Durasi waktu pengerjaan: <strong>{ujian.durasi_menit || 60} Menit</strong> (Sesuai pengaturan Guru).
               </li>
               <li>
-                Jumlah Soal: <strong>{initialQuestions.length} Soal</strong>.
+                Jumlah Soal: <strong>{initialQuestions.length} Butir Soal</strong>.
               </li>
               <li>
-                Kriteria Ketuntasan Minimal (KKM): <strong>{ujian.passing_grade} Poin</strong>.
+                Kriteria Ketuntasan Minimal (KKM): <strong>{ujian.passing_grade || 75} Poin</strong>.
               </li>
               <li>
                 Jawaban Anda akan <strong>otomatis tersimpan</strong> secara berkala.
               </li>
               <li>
-                Bila waktu habis, ujian akan <strong>otomatis dikumpulkan</strong> oleh sistem.
+                Bila waktu habis, lembar jawaban akan <strong>otomatis dikumpulkan</strong> oleh sistem.
+              </li>
+              <li>
+                Sesuai tata tertib asesmen, <strong>nilai akhir serta rincian benar dan salah hanya dapat dilihat oleh Guru</strong> melalui Dashboard Guru.
               </li>
             </ul>
           </div>
@@ -763,221 +773,16 @@ export default function ExamRoomClient({
   }
 
   // ==========================================
-  // VIEW 2: EXAM COMPLETED / REVIEW JAWABAN & PEMBAHASAN
+  // VIEW 2: EXAM COMPLETED / TANDA TERIMA RESMI (NILAI HANYA UNTUK GURU)
   // ==========================================
   if (isCompleted) {
-    const res = finalResult || {
-      nilaiAkhir: initialSession?.nilai_akhir ?? 0,
-      isPassed: (initialSession?.nilai_akhir ?? 0) >= (ujian.passing_grade || 75),
-      passingGrade: ujian.passing_grade || 75,
-      totalQuestions: initialQuestions.length,
-      correctCount: 0,
-      partialCount: 0,
-      wrongCount: initialQuestions.length,
-      bonusPoin: 50,
-    };
-
-    const isUjianResmi =
-      ujian.tipe === "ujian" ||
-      ujian.judul.toLowerCase().includes("pts") ||
-      ujian.judul.toLowerCase().includes("pas") ||
-      ujian.judul.toLowerCase().includes("ujian") ||
-      ujian.judul.toLowerCase().includes("asesmen");
-
-    if (isUjianResmi) {
-      return (
-        <main className="min-h-screen bg-slate-50 text-slate-900 pb-24 font-sans">
-          {/* Top Sticky Header */}
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs relative">
-            {/* Tombol Back di Paling Kiri */}
-            <div className="absolute left-3.5 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-10">
-              <Link
-                href="/dashboard"
-                className="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer border border-slate-200 shadow-2xs"
-                title="Kembali ke Dashboard"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden min-[1360px]:inline">Kembali</span>
-              </Link>
-            </div>
-
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 pl-11 sm:pl-12 min-[1150px]:pl-0">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                      {ujian.mapel}
-                    </span>
-                    <span className="text-xs font-bold text-slate-400">Ujian Resmi • Kelas 8 SMP</span>
-                  </div>
-                  <h1 className="text-sm sm:text-base font-black text-[#0F172A] line-clamp-1">
-                    Hasil Penilaian: {ujian.judul}
-                  </h1>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <Link
-                  href="/ujian"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Daftar Ujian</span>
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-black transition shadow-xs"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Beranda Siswa</span>
-                </Link>
-              </div>
-            </div>
-          </header>
-
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-            {/* Lockout Notice Banner */}
-            <div className="p-5 rounded-3xl bg-[#0F172A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg border border-slate-800">
-              <div className="flex items-start sm:items-center gap-3.5">
-                <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-xs font-black">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-xs font-black text-amber-300 uppercase tracking-widest flex items-center gap-2">
-                    <span>Status: Ujian Resmi Telah Selesai & Terkunci</span>
-                  </div>
-                  <p className="text-xs text-slate-300 font-medium leading-relaxed">
-                    Lembar jawaban telah dikumpulkan dan dinilai secara resmi oleh sistem sekolah. Siswa <strong>tidak dapat mengulang kembali</strong> ujian ini.
-                  </p>
-                </div>
-              </div>
-
-              <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
-                <span className="px-3.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold border border-white/10">
-                  {initialQuestions.length} Soal • {ujian.durasi_menit} Menit
-                </span>
-              </div>
-            </div>
-
-            {/* Hero Score Card - Hanya Menampilkan Nilai Saja */}
-            <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-6">
-              <div className="inline-flex items-center gap-2">
-                {res.isPassed ? (
-                  <span className="text-emerald-700 bg-emerald-50 border-emerald-200 px-4 py-1.5 rounded-full border text-xs font-black uppercase tracking-wide flex items-center gap-1.5 shadow-2xs">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Tuntas / Memenuhi KKM
-                  </span>
-                ) : (
-                  <span className="text-amber-800 bg-amber-50 border-amber-200 px-4 py-1.5 rounded-full border text-xs font-black uppercase tracking-wide flex items-center gap-1.5 shadow-2xs">
-                    <AlertCircle className="w-4 h-4 text-amber-600" />
-                    Perlu Pengayaan / Remedial
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <div className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                  Nilai Akhir Siswa
-                </div>
-                <div className="flex items-baseline justify-center gap-2 pt-2">
-                  <span className="text-7xl sm:text-8xl font-black text-[#0F172A] tracking-tight">
-                    {res.nilaiAkhir}
-                  </span>
-                  <span className="text-2xl sm:text-3xl font-bold text-slate-400">/ 100</span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs text-slate-600 font-semibold pt-1">
-                <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700">
-                  KKM: <strong className="text-slate-900">{res.passingGrade}</strong> Poin
-                </span>
-                <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700">
-                  Bobot: <strong className="text-slate-900">5 Poin / Soal</strong>
-                </span>
-                <span className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Sesi Evaluasi Formatif Tuntas</span>
-                </span>
-              </div>
-
-              {/* Notice Resmi Ujian */}
-              <div className="p-5 rounded-2xl bg-blue-50/60 border border-blue-200 text-left flex items-start gap-3.5 shadow-2xs">
-                <ShieldCheck className="w-5 h-5 text-blue-700 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <h4 className="text-xs font-black text-blue-950 uppercase tracking-wider">
-                    Informasi Kerahasiaan Asesmen Ujian Resmi
-                  </h4>
-                  <p className="text-xs text-blue-900 leading-relaxed font-medium">
-                    Sesuai ketentuan pelaksanaan ujian resmi, lembar evaluasi dan deteksi butir soal benar/salah tidak ditampilkan kepada siswa demi menjaga integritas asesmen. <strong>Benar dan salahnya butir soal hanya dapat diakses oleh Dewan Guru melalui Dashboard Guru</strong> berdasarkan nama siswa di database sekolah.
-                  </p>
-                </div>
-              </div>
-
-              {/* Navigation CTAs */}
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link
-                  href="/dashboard"
-                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
-                >
-                  <BookOpen className="w-4 h-4 text-amber-400" />
-                  <span>Kembali ke Beranda Siswa</span>
-                </Link>
-
-                <Link
-                  href="/ujian"
-                  className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <FileText className="w-4 h-4 text-slate-600" />
-                  <span>Lihat Daftar Ujian Lainnya</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </main>
-      );
-    }
-
-    // Filter questions based on performance tab
-    const filteredQuestions = initialQuestions.filter((q) => {
-      const ans = answers[q.id];
-      let isCorrect = false;
-      let isPartial = false;
-      let isWrong = false;
-
-      if (q.tipe_soal === "pilihan_ganda") {
-        const correctOpt = q.opsi?.find((o) => o.benar);
-        const chosenOpt = q.opsi?.find((o) => o.id === ans?.opsiId);
-        if (ans?.isBenar !== undefined && ans.isBenar !== null) {
-          isCorrect = ans.isBenar;
-          isWrong = !ans.isBenar;
-        } else {
-          isCorrect = Boolean(chosenOpt && correctOpt && chosenOpt.id === correctOpt.id);
-          isWrong = !isCorrect;
-        }
-      } else {
-        if (ans?.isBenar === true) {
-          isCorrect = true;
-        } else if (
-          (ans?.isBenar === null && ans?.skorDiperoleh && ans.skorDiperoleh > 0 && ans.skorDiperoleh < 5) ||
-          (ans?.isBenar === null && ans?.jawabanEsai && ans.jawabanEsai.trim().length > 3)
-        ) {
-          isPartial = true;
-        } else {
-          isWrong = true;
-        }
-      }
-
-      if (reviewFilter === "benar") return isCorrect;
-      if (reviewFilter === "parsial") return isPartial;
-      if (reviewFilter === "salah") return isWrong;
-      return true;
-    });
+    const isUlangan = ujian.tipe === "ulangan" || /ulangan/i.test(ujian.judul || "");
+    const examLabel = isUlangan ? "Ulangan Harian" : "Ujian Resmi CBT";
 
     return (
       <main className="min-h-screen bg-slate-50 text-slate-900 pb-24 font-sans">
         {/* Top Sticky Header */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs relative">
-          {/* Tombol Back di Paling Kiri */}
           <div className="absolute left-3.5 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-10">
             <Link
               href="/dashboard"
@@ -985,21 +790,21 @@ export default function ExamRoomClient({
               title="Kembali ke Dashboard"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden min-[1360px]:inline">Kembali</span>
+              <span className="hidden min-[1360px]:inline">Dashboard</span>
             </Link>
           </div>
 
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 pl-11 sm:pl-12 min-[1280px]:pl-0">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 pl-11 sm:pl-12 min-[1150px]:pl-0">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
                     {ujian.mapel}
                   </span>
-                  <span className="text-xs font-bold text-slate-400">Kelas 8 SMP</span>
+                  <span className="text-xs font-bold text-slate-400">{examLabel} • Kelas 8 SMP</span>
                 </div>
                 <h1 className="text-sm sm:text-base font-black text-[#0F172A] line-clamp-1">
-                  Review & Pembahasan: {ujian.judul}
+                  Tanda Terima: {ujian.judul}
                 </h1>
               </div>
             </div>
@@ -1023,570 +828,118 @@ export default function ExamRoomClient({
           </div>
         </header>
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
           {/* Lockout Notice Banner */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-[#0F172A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg border border-slate-800">
+          <div className="p-5 rounded-3xl bg-[#0F172A] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg border border-slate-800">
             <div className="flex items-start sm:items-center gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-xs mt-0.5 sm:mt-0 font-black">
-                <Lock className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs font-black">
+                <CheckCircle2 className="w-5 h-5 text-white" />
               </div>
               <div className="space-y-0.5">
-                <div className="text-xs font-black text-amber-300 uppercase tracking-widest flex items-center gap-2">
-                  <span>Status: Ujian Telah Selesai & Terkunci Permanen</span>
+                <div className="text-xs font-black text-emerald-400 uppercase tracking-widest flex items-center gap-2">
+                  <span>Status: {examLabel} Telah Selesai & Terkunci</span>
                 </div>
                 <p className="text-xs text-slate-300 font-medium leading-relaxed">
-                  Lembar jawaban telah dikumpulkan dan dinilai secara permanen oleh AI dan sistem sekolah. Siswa <strong>tidak dapat mengulang kembali</strong> ulangan ini. Silakan pelajari pembahasan lengkap setiap nomor soal di bawah ini.
+                  Lembar jawaban Anda telah berhasil dikumpulkan dan tersimpan aman di sistem database sekolah. Sesi ini telah dikunci permanen.
                 </p>
               </div>
             </div>
 
             <div className="shrink-0 flex items-center gap-2 self-end sm:self-center">
               <span className="px-3.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold border border-white/10">
-                20 Soal • 30 Menit
+                {initialQuestions.length} Soal • {ujian.durasi_menit || 60} Menit
               </span>
             </div>
           </div>
 
-          {/* Hero Score & Performance Card */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-center">
-            {/* Score Big Display */}
-            <div className="lg:col-span-1 text-center lg:text-left space-y-3 lg:border-r lg:border-slate-100 lg:pr-8">
-              <div className="inline-flex items-center gap-2">
-                {res.isPassed ? (
-                  <span className="text-emerald-700 bg-emerald-50 border-emerald-200 px-3 py-1 rounded-full border text-xs font-black uppercase tracking-wide flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    Tuntas / Memenuhi KKM
-                  </span>
-                ) : (
-                  <span className="text-amber-800 bg-amber-50 border-amber-200 px-3 py-1 rounded-full border text-xs font-black uppercase tracking-wide flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                    Perlu Pengayaan / Remedial
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <div className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                  Nilai Akhir Siswa
-                </div>
-                <div className="flex items-baseline justify-center lg:justify-start gap-2 pt-1">
-                  <span className="text-6xl font-black text-[#0F172A] tracking-tight">
-                    {res.nilaiAkhir}
-                  </span>
-                  <span className="text-xl font-bold text-slate-400">/ 100</span>
-                </div>
-              </div>
-
-              <div className="text-xs text-slate-500 font-medium">
-                KKM: <strong className="text-slate-800">{res.passingGrade}</strong> Poin • Bobot: <strong className="text-slate-800">5 Poin / Soal</strong>
-              </div>
-
-              <div className="pt-2 flex items-center justify-center lg:justify-start gap-2 text-xs font-extrabold text-emerald-700">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Hasil Lembar Jawaban Resmi Tercatat</span>
-              </div>
+          {/* Hero Confirmation Card - Kerahasiaan Nilai & Benar/Salah */}
+          <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-6">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+              <ShieldCheck className="w-8 h-8 text-emerald-600" />
             </div>
 
-            {/* Metrics Breakdown (4 Stat Cards) */}
-            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Total Soal
-                </div>
-                <div className="text-2xl font-black text-slate-900">
-                  {res.totalQuestions}
-                </div>
-                <div className="text-[11px] text-slate-500 font-medium">
-                  Maksimal 100 Poin
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1">
-                <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-                  Jawaban Benar
-                </div>
-                <div className="text-2xl font-black text-emerald-800">
-                  {res.correctCount}
-                </div>
-                <div className="text-[11px] text-emerald-600 font-bold">
-                  +{res.correctCount * 5} Poin
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1">
-                <div className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">
-                  Mendekati Benar
-                </div>
-                <div className="text-2xl font-black text-amber-800">
-                  {res.partialCount}
-                </div>
-                <div className="text-[11px] text-amber-700 font-bold">
-                  +{res.partialCount * 2.5} Poin (Esai AI)
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1">
-                <div className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">
-                  Jawaban Salah
-                </div>
-                <div className="text-2xl font-black text-rose-800">
-                  {res.wrongCount}
-                </div>
-                <div className="text-[11px] text-rose-600 font-bold">
-                  0 Poin
-                </div>
-              </div>
+            <div className="space-y-2">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-400">
+                Konfirmasi Penyerahan Asesmen
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A] tracking-tight">
+                Lembar Jawaban Berhasil Dikumpulkan
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+                Seluruh butir jawaban untuk <strong className="text-slate-800">&quot;{ujian.judul}&quot;</strong> telah terkirim dan tercatat lengkap di server.
+              </p>
             </div>
-          </div>
 
-          {/* Quick Jump Palette & Filter Pills */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-black text-[#0F172A] tracking-tight">
-                  Navigasi 20 Soal & Pembahasan
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Klik nomor soal di bawah untuk langsung menuju butir soal dan penjelasan konsepnya.
+            {/* Notice Kerahasiaan Nilai, Benar & Salah (Sesuai Permintaan Guru) */}
+            <div className="p-5 rounded-2xl bg-amber-50/90 border border-amber-200 text-left flex items-start gap-3.5 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                <Lock className="w-4 h-4 text-amber-700" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider">
+                  Kerahasiaan Nilai, Butir Soal Benar & Salah
+                </h4>
+                <p className="text-xs text-amber-900 leading-relaxed font-medium">
+                  Sesuai ketentuan tata tertib pelaksanaan ulangan dan ujian sekolah, <strong>nilai akhir serta rincian butir soal benar dan salah hanya dapat dilihat dan dievaluasi oleh Guru</strong> melalui Dashboard Guru. Pengumuman nilai resmi akan disampaikan langsung oleh Guru pengampu.
                 </p>
               </div>
+            </div>
 
-              {/* Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter("semua")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                    reviewFilter === "semua"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Semua ({initialQuestions.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter("benar")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-                    reviewFilter === "benar"
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "text-emerald-700 hover:bg-emerald-50"
-                  }`}
-                >
-                  <CheckCircle className="w-3.5 h-3.5" />
-                  <span>Benar ({res.correctCount})</span>
-                </button>
-                {res.partialCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setReviewFilter("parsial")}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-                      reviewFilter === "parsial"
-                        ? "bg-amber-600 text-white shadow-xs"
-                        : "text-amber-700 hover:bg-amber-50"
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Mendekati ({res.partialCount})</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setReviewFilter("salah")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-                    reviewFilter === "salah"
-                      ? "bg-rose-600 text-white shadow-xs"
-                      : "text-rose-700 hover:bg-rose-50"
-                  }`}
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Salah ({res.wrongCount})</span>
-                </button>
+            {/* Grid Detail Sesi */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left pt-2">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Status Sesi
+                </div>
+                <div className="text-sm font-black text-emerald-700 mt-1 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Terkumpul</span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Soal Terjawab
+                </div>
+                <div className="text-sm font-black text-slate-900 mt-1">
+                  {answeredCount} <span className="text-xs font-normal text-slate-400">/ {initialQuestions.length} Soal</span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Durasi Ujian
+                </div>
+                <div className="text-sm font-black text-slate-900 mt-1">
+                  {ujian.durasi_menit || 60} Menit
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Akses Penilaian
+                </div>
+                <div className="text-sm font-black text-blue-700 mt-1">
+                  Khusus Guru
+                </div>
               </div>
             </div>
 
-            {/* 20 Question Numbers Grid */}
-            <div className="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-20 gap-2 pt-2">
-              {initialQuestions.map((q, idx) => {
-                const ans = answers[q.id];
-                let isCorrect = false;
-                let isPartial = false;
-                if (q.tipe_soal === "pilihan_ganda") {
-                  const correctOpt =
-                    q.opsi?.find((o) => o.benar) ||
-                    (Boolean(q.kunci_jawaban)
-                      ? q.opsi?.find(
-                          (o) =>
-                            o.teks_opsi?.trim().toLowerCase() === q.kunci_jawaban?.trim().toLowerCase()
-                        )
-                      : undefined) ||
-                    q.opsi?.[0];
-                  const chosenOpt = q.opsi?.find((o) => o.id === ans?.opsiId);
-                  isCorrect =
-                    ans?.isBenar !== undefined && ans.isBenar !== null
-                      ? ans.isBenar
-                      : Boolean(chosenOpt && correctOpt && chosenOpt.id === correctOpt.id);
-                } else {
-                  if (ans?.isBenar === true) isCorrect = true;
-                  else if (
-                    (ans?.isBenar === null && ans?.skorDiperoleh && ans.skorDiperoleh > 0 && ans.skorDiperoleh < 5) ||
-                    (ans?.isBenar === null && ans?.jawabanEsai && ans.jawabanEsai.trim().length > 3)
-                  ) {
-                    isPartial = true;
-                  }
-                }
-
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById(`review-q-${idx + 1}`);
-                      if (el) {
-                        el.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }
-                    }}
-                    className={`h-9 rounded-xl font-black text-xs transition cursor-pointer flex items-center justify-center border shadow-2xs hover:scale-105 active:scale-95 ${
-                      isCorrect
-                        ? "bg-emerald-500 text-white border-emerald-600"
-                        : isPartial
-                        ? "bg-amber-500 text-white border-amber-600"
-                        : "bg-rose-500 text-white border-rose-600"
-                    }`}
-                    title={`Soal #${idx + 1}: ${
-                      isCorrect
-                        ? "Benar (+5 Poin)"
-                        : isPartial
-                        ? "Mendekati Benar (+2.5 Poin)"
-                        : "Salah (0 Poin)"
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Detailed Question Review Cards */}
-          <div className="space-y-6">
-            {filteredQuestions.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 space-y-2">
-                <CheckCircle2 className="w-10 h-10 text-slate-300 mx-auto" />
-                <h4 className="text-base font-bold text-slate-700">Tidak ada butir soal dalam filter ini</h4>
-                <p className="text-xs text-slate-400">Pilih filter "Semua" untuk melihat keseluruhan 20 nomor soal.</p>
-              </div>
-            ) : (
-              filteredQuestions.map((q) => {
-                const originalIdx = initialQuestions.findIndex((orig) => orig.id === q.id);
-                const qNum = originalIdx + 1;
-                const ans = answers[q.id];
-
-                let isCorrect = false;
-                let isPartial = false;
-                let isWrong = false;
-                let earnedScore = 0;
-
-                const correctOpt =
-                  q.opsi?.find((o) => o.benar) ||
-                  (Boolean(q.kunci_jawaban)
-                    ? q.opsi?.find(
-                        (o) =>
-                          o.teks_opsi?.trim().toLowerCase() === q.kunci_jawaban?.trim().toLowerCase()
-                      )
-                    : undefined) ||
-                  q.opsi?.[0];
-
-                if (q.tipe_soal === "pilihan_ganda") {
-                  const chosenOpt = q.opsi?.find((o) => o.id === ans?.opsiId);
-
-                  if (ans?.isBenar !== undefined && ans.isBenar !== null) {
-                    isCorrect = ans.isBenar;
-                    isWrong = !ans.isBenar;
-                    earnedScore = isCorrect ? (ans.skorDiperoleh ?? 5) : 0;
-                  } else {
-                    isCorrect = Boolean(chosenOpt && correctOpt && chosenOpt.id === correctOpt.id);
-                    isWrong = !isCorrect;
-                    earnedScore = isCorrect ? 5 : 0;
-                  }
-                } else {
-                  if (ans?.isBenar === true) {
-                    isCorrect = true;
-                    earnedScore = ans.skorDiperoleh ?? 5;
-                  } else if (
-                    ans?.isBenar === null &&
-                    ans?.skorDiperoleh &&
-                    ans.skorDiperoleh > 0 &&
-                    ans.skorDiperoleh < 5
-                  ) {
-                    isPartial = true;
-                    earnedScore = ans.skorDiperoleh;
-                  } else if (ans?.isBenar === null && ans?.jawabanEsai && ans.jawabanEsai.trim().length > 3) {
-                    isPartial = true;
-                    earnedScore = 2.5;
-                  } else {
-                    isWrong = true;
-                    earnedScore = 0;
-                  }
-                }
-
-                const isUnanswered = !ans?.opsiId && (!ans?.jawabanEsai || ans.jawabanEsai.trim() === "");
-
-                return (
-                  <div
-                    key={q.id}
-                    id={`review-q-${qNum}`}
-                    className="p-5 sm:p-7 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-5 scroll-mt-24 transition"
-                  >
-                    {/* Header Soal */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-8 h-8 rounded-xl bg-slate-900 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                          #{qNum}
-                        </span>
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          {q.tipe_soal === "pilihan_ganda" ? "Pilihan Ganda" : "Esai / Uraian"} • Bobot 5 Poin
-                        </span>
-                      </div>
-
-                      {/* Status Badge */}
-                      {isUnanswered ? (
-                        <span className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-extrabold flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Tidak Dijawab (0 / 5 Poin)</span>
-                        </span>
-                      ) : isCorrect ? (
-                        <span className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black flex items-center gap-1.5 shadow-2xs">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Benar (+{earnedScore} Poin)</span>
-                        </span>
-                      ) : isPartial ? (
-                        <span className="px-3 py-1.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 text-xs font-black flex items-center gap-1.5 shadow-2xs">
-                          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                          <span>Mendekati Benar (+{earnedScore} Poin) • Koreksi AI</span>
-                        </span>
-                      ) : (
-                        <span className="px-3 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-xs font-black flex items-center gap-1.5 shadow-2xs">
-                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                          <span>Salah (0 / 5 Poin)</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Pertanyaan */}
-                    <div className="text-slate-900 font-semibold text-base sm:text-lg leading-relaxed font-sans">
-                      <MarkdownRenderer content={q.pertanyaan} />
-                    </div>
-
-                    {/* Review Pilihan Ganda */}
-                    {q.tipe_soal === "pilihan_ganda" ? (
-                      <div className="space-y-2.5 pt-1">
-                        <div className="flex items-center justify-between">
-                          <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                            PILIHAN JAWABAN & ANALISIS
-                          </div>
-                          {isUnanswered && correctOpt && (
-                            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-300">
-                              Kunci Jawaban: Opsi {String.fromCharCode(65 + (q.opsi?.findIndex((o) => o.id === correctOpt.id) ?? 0))}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Jika soal tidak dijawab, tampilkan banner kunci jawaban untuk pembelajaran siswa */}
-                        {isUnanswered && (
-                          <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                            <div className="flex items-center gap-2 text-amber-950 font-bold">
-                              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span>Soal ini tidak dijawab. Kunci jawaban rujukan pembelajaran telah ditandai di bawah ini:</span>
-                            </div>
-                            {correctOpt && (
-                              <span className="px-3 py-1 rounded-xl bg-emerald-600 text-white font-black text-xs shrink-0 shadow-2xs flex items-center gap-1">
-                                <CheckCheck className="w-3.5 h-3.5 text-white" />
-                                <span>Kunci Benar: Opsi {String.fromCharCode(65 + (q.opsi?.findIndex(o => o.id === correctOpt.id) ?? 0))}</span>
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="space-y-2.5">
-                          {q.opsi?.map((opsi, optIdx) => {
-                            const letter = String.fromCharCode(65 + optIdx);
-                            const isSelected = ans?.opsiId === opsi.id;
-                            const isCorrectKey =
-                              opsi.benar === true ||
-                              (correctOpt ? correctOpt.id === opsi.id : false) ||
-                              (Boolean(q.kunci_jawaban) &&
-                                opsi.teks_opsi?.trim().toLowerCase() === q.kunci_jawaban?.trim().toLowerCase());
-
-                            let cardStyle = "bg-slate-50/70 border-slate-200/90 text-slate-600";
-                            let badge = null;
-
-                            if (isSelected && isCorrectKey) {
-                              cardStyle =
-                                "bg-emerald-50/90 border-2 border-emerald-500 text-emerald-950 font-semibold shadow-xs ring-1 ring-emerald-500/20";
-                              badge = (
-                                <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center gap-1 shadow-xs shrink-0">
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>Pilihan Anda (Benar)</span>
-                                </span>
-                              );
-                            } else if (isSelected && !isCorrectKey) {
-                              cardStyle =
-                                "bg-rose-50/90 border-2 border-rose-400 text-rose-950 font-semibold shadow-xs ring-1 ring-rose-400/20";
-                              badge = (
-                                <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black flex items-center gap-1 shadow-xs shrink-0">
-                                  <X className="w-3.5 h-3.5" />
-                                  <span>Pilihan Anda (Salah)</span>
-                                </span>
-                              );
-                            } else if (!isSelected && isCorrectKey) {
-                              cardStyle =
-                                "bg-emerald-50/90 border-2 border-emerald-500 text-emerald-950 font-semibold shadow-xs ring-1 ring-emerald-500/20";
-                              badge = (
-                                <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black flex items-center gap-1 shadow-xs shrink-0">
-                                  <CheckCheck className="w-3.5 h-3.5 text-white" />
-                                  <span>Kunci Jawaban yang Benar</span>
-                                </span>
-                              );
-                            }
-
-                            return (
-                              <div
-                                key={opsi.id}
-                                className={`p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 text-xs sm:text-sm transition-all ${cardStyle}`}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <span
-                                    className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
-                                      isSelected && isCorrectKey
-                                        ? "bg-emerald-600 text-white"
-                                        : isSelected && !isCorrectKey
-                                        ? "bg-rose-600 text-white"
-                                        : isCorrectKey
-                                        ? "bg-emerald-600 text-white shadow-xs ring-2 ring-emerald-600/30"
-                                        : "bg-slate-200 text-slate-600"
-                                    }`}
-                                  >
-                                    {letter}
-                                  </span>
-                                  <div className="leading-relaxed">
-                                    <MarkdownRenderer content={opsi.teks_opsi} isCompact />
-                                  </div>
-                                </div>
-                                {badge}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      /* Review Esai */
-                      <div className="space-y-3 pt-1">
-                        <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                          ANALISIS JAWABAN ESAI
-                        </div>
-                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                            Jawaban yang Diserahkan Siswa:
-                          </span>
-                          <div className="text-xs sm:text-sm text-slate-800 font-medium whitespace-pre-wrap leading-relaxed">
-                            {ans?.jawabanEsai?.trim() || (
-                              <em className="text-slate-400">Tidak ada jawaban yang diisi (Tidak Dijawab).</em>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Kunci Jawaban Rujukan Pembelajaran selalu diberikan */}
-                        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-300 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                              <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Kunci Jawaban Rujukan Pembelajaran:</span>
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black">
-                              Rujukan Benar
-                            </span>
-                          </div>
-                          <div className="text-xs sm:text-sm text-emerald-950 font-semibold leading-relaxed">
-                            <MarkdownRenderer
-                              content={q.kunci_jawaban || "Konsep jawaban rujukan mengacu pada materi inti capaian pembelajaran kurikulum."}
-                              isCompact
-                              inline
-                            />
-                          </div>
-                        </div>
-
-                        {ans?.koreksiAi && (
-                          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1.5">
-                            <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-amber-800 uppercase tracking-wider">
-                              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Analisis & Koreksi AI Guru:</span>
-                            </div>
-                            <div className="text-xs text-amber-950 font-medium leading-relaxed">
-                              <MarkdownRenderer content={ans.koreksiAi} isCompact />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Kotak Pembahasan & Analisis Konsep */}
-                    <div className="mt-4 p-4.5 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 shadow-2xs space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-indigo-900 font-black text-xs sm:text-sm">
-                          <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
-                          <span>Pembahasan & Penjelasan Konsep</span>
-                        </div>
-                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                          {ujian.mapel}
-                        </span>
-                      </div>
-                      <div className="text-xs sm:text-sm text-slate-700 leading-relaxed font-sans pt-1">
-                        <MarkdownRenderer
-                          content={
-                            q.pembahasan && q.pembahasan.trim().length > 0
-                              ? q.pembahasan
-                              : q.tipe_soal === "pilihan_ganda" && correctOpt
-                              ? `Kunci jawaban yang tepat adalah opsi **${String.fromCharCode(
-                                  65 + (q.opsi?.findIndex((o) => o.id === correctOpt.id) ?? 0)
-                                )}: "${correctOpt.teks_opsi}"**. Konsep ini selaras dengan capaian pembelajaran materi ${ujian.judul} pada Kurikulum Merdeka.`
-                              : q.kunci_jawaban
-                              ? `Kunci jawaban rujukan materi: **${q.kunci_jawaban}**.`
-                              : `Penjelasan konsep pada asesmen ini mengacu pada pemahaman capaian pembelajaran kurikulum ${ujian.mapel}.`
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Bottom Lockout & Return Banner */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-3 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mx-auto">
-              <Lock className="w-6 h-6" />
-            </div>
-            <div className="text-base font-extrabold text-[#0F172A]">
-              Lembar Jawaban Telah Diarsipkan
-            </div>
-            <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
-              Hasil penilaian telah tersinkronisasi ke Dashboard Guru dan rekap rapor Anda. Ulangan ini telah terkunci dan tidak dapat diulang kembali. Silakan kembali ke beranda untuk mempelajari materi berikutnya.
-            </p>
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            {/* Navigation CTAs */}
+            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
                 href="/dashboard"
-                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-black transition flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#0F172A] hover:bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
               >
                 <BookOpen className="w-4 h-4 text-amber-400" />
-                <span>Kembali ke Beranda Belajar</span>
+                <span>Kembali ke Beranda Siswa</span>
               </Link>
+
               <Link
                 href="/ujian"
-                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <FileText className="w-4 h-4 text-slate-600" />
                 <span>Lihat Daftar Ujian Lainnya</span>
               </Link>
             </div>

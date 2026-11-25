@@ -55,19 +55,11 @@ export default function ExamResultClient({
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && Array.isArray(parsed.reviews) && parsed.reviews.length > 0) {
-          const isFallbackReviews =
-            reviews.length === 0 || reviews.every((r) => r.studentAnswer === r.correctAnswer);
-          if (isFallbackReviews || parsed.reviews.length >= reviews.length) {
-            setActiveScore(parsed.score ?? parsed.skorAkhir ?? score);
+          if (reviews.length === 0 || reviews.every((r) => r.studentAnswer === r.correctAnswer)) {
+            setActiveScore(parsed.score ?? score);
             setActiveReviews(parsed.reviews);
-            setActiveCorrectCount(parsed.correctCount ?? parsed.benarCount ?? correctCount);
-            setActiveIncorrectCount(
-              parsed.incorrectCount ??
-                Math.max(
-                  0,
-                  parsed.reviews.length - (parsed.correctCount ?? parsed.benarCount ?? 0)
-                )
-            );
+            setActiveCorrectCount(parsed.correctCount ?? correctCount);
+            setActiveIncorrectCount(parsed.incorrectCount ?? incorrectCount);
             setActivePoinEarned(parsed.poinEarned ?? poinEarned);
           }
         }
@@ -86,6 +78,107 @@ export default function ExamResultClient({
   });
 
   const incorrectReviews = activeReviews.filter((r) => !r.isCorrect);
+
+  const isOfficialExam =
+    jenisSesi.toLowerCase().includes("ujian") ||
+    jenisSesi.toLowerCase().includes("ulangan");
+
+  if (isOfficialExam) {
+    return (
+      <main className="min-h-screen bg-[#F8FAFC] text-slate-900 pb-20 font-sans">
+        {/* Header Bar */}
+        <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+          <div className="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-3.5">
+            <div className="flex items-center space-x-3">
+              <div className="h-8 w-8 flex items-center justify-center shrink-0">
+                <img src="/logo.png" alt="Thinksy" className="w-full h-full object-contain" />
+              </div>
+              <div>
+                <span className="font-bold text-slate-900 block text-sm tracking-tight">
+                  Tanda Terima Pengumpulan Asesmen Resmi
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium block truncate max-w-xs sm:max-w-md">
+                  {judulBab}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors"
+            >
+              Dashboard
+            </Link>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 pt-8 space-y-6">
+          <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 shadow-sm text-center space-y-6">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-2xl shadow-xs border border-emerald-100 font-black">
+              ✓
+            </div>
+
+            <div className="space-y-2">
+              <span className="px-3.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-extrabold uppercase tracking-wider">
+                {jenisSesi} Telah Dikumpulkan
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Lembar Jawaban Berhasil Dikumpulkan
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                Asesmen <strong className="text-slate-800">{judulBab}</strong> telah diterima dan tercatat di sistem sekolah. Sesi pengerjaan telah dikunci permanen.
+              </p>
+            </div>
+
+            {/* Notice Kerahasiaan Nilai, Benar & Salah */}
+            <div className="p-5 rounded-2xl bg-amber-50/90 border border-amber-200 text-left flex items-start gap-3.5 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-sm shrink-0">
+                🔒
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+                  Kerahasiaan Nilai, Butir Soal Benar & Salah
+                </h4>
+                <p className="text-xs text-amber-900 leading-relaxed font-medium">
+                  Sesuai ketentuan tata tertib pelaksanaan ulangan dan ujian sekolah, <strong>skor nilai akhir serta rincian butir soal benar dan salah hanya dapat dilihat dan diperiksa oleh Guru</strong> melalui Dashboard Guru. Pengumuman nilai akan disampaikan langsung oleh Guru pengampu.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-left pt-2">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Sesi</div>
+                <div className="text-sm font-extrabold text-emerald-700 mt-1">Terkumpul & Terkunci</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Soal</div>
+                <div className="text-sm font-extrabold text-slate-900 mt-1">{effectiveTotalQuestions} Butir Soal</div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Akses Penilaian</div>
+                <div className="text-sm font-extrabold text-slate-700 mt-1">Khusus Guru</div>
+              </div>
+            </div>
+
+            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                href="/dashboard"
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition"
+              >
+                Kembali ke Dashboard Siswa
+              </Link>
+              <Link
+                href="/ujian"
+                className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+              >
+                Lihat Ruang Ujian
+              </Link>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] text-slate-900 pb-20 font-sans">
@@ -215,33 +308,30 @@ export default function ExamResultClient({
               <button
                 type="button"
                 onClick={() => setFilter("all")}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  filter === "all"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${filter === "all"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 Semua ({activeReviews.length})
               </button>
               <button
                 type="button"
                 onClick={() => setFilter("correct")}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  filter === "correct"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${filter === "correct"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 Benar ({activeCorrectCount})
               </button>
               <button
                 type="button"
                 onClick={() => setFilter("incorrect")}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  filter === "incorrect"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${filter === "incorrect"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 Salah ({activeIncorrectCount})
               </button>
@@ -287,11 +377,10 @@ export default function ExamResultClient({
                         </span>
                       ) : (
                         <span
-                          className={`text-xs font-bold px-3 py-1 rounded-full border shadow-2xs ${
-                            rev.isCorrect
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-rose-50 text-rose-800 border-rose-200"
-                          }`}
+                          className={`text-xs font-bold px-3 py-1 rounded-full border shadow-2xs ${rev.isCorrect
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-rose-50 text-rose-800 border-rose-200"
+                            }`}
                         >
                           {rev.isCorrect ? "Benar (+10)" : "Salah (0)"}
                         </span>
@@ -306,19 +395,17 @@ export default function ExamResultClient({
                     {/* Answer Comparison */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                       <div
-                        className={`p-4 rounded-2xl border text-xs ${
-                          rev.isCorrect
-                            ? "bg-slate-50 border-slate-100"
-                            : "bg-rose-50/50 border-rose-100"
-                        }`}
+                        className={`p-4 rounded-2xl border text-xs ${rev.isCorrect
+                          ? "bg-slate-50 border-slate-100"
+                          : "bg-rose-50/50 border-rose-100"
+                          }`}
                       >
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                           Jawaban Anda
                         </div>
                         <div
-                          className={`font-bold leading-relaxed ${
-                            rev.isCorrect ? "text-slate-900" : "text-rose-900"
-                          }`}
+                          className={`font-bold leading-relaxed ${rev.isCorrect ? "text-slate-900" : "text-rose-900"
+                            }`}
                         >
                           <MarkdownRenderer content={rev.studentAnswer || "-"} isCompact inline />
                         </div>
