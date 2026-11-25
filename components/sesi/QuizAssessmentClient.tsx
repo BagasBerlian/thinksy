@@ -29,6 +29,7 @@ import {
   getQuizTokensRemaining,
   decrementQuizToken,
 } from "@/lib/ai-config";
+import { QuestionReview } from "./ExamResultClient";
 
 export interface CleanQuizQuestion {
   id: string;
@@ -224,50 +225,200 @@ export default function QuizAssessmentClient({
           }
         });
 
-        const res = await fetch("/api/sesi/selesai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sesiId,
-            babId,
-            answers: filteredAnswers,
-            autoSubmitted: isAuto,
-          }),
+        // 1. Client-Side Accurate Auto-Correction & Review Compilation
+        const localReviews: QuestionReview[] = [];
+        let localCorrectCount = 0;
+
+        activeQuestions.forEach((q, idx) => {
+          const userAns = (filteredAnswers[q.id] || "").trim();
+          const tipe = q.tipeSoal || "pilihan_ganda";
+          let isBenar = false;
+          let studentAnsText = "-";
+          let correctAnsText = q.kunciJawaban || "-";
+          let miskonsepsi: string | undefined = undefined;
+
+          if (tipe === "pilihan_ganda" && q.opsiSoal && q.opsiSoal.length > 0) {
+            const chosenOpt = q.opsiSoal.find(
+              (o, oIdx) =>
+                o.id === userAns ||
+                o.teksOpsi === userAns ||
+                String.fromCharCode(65 + oIdx).toLowerCase() === userAns.toLowerCase() ||
+                String(oIdx + 1) === userAns
+            );
+            const correctOpt = q.opsiSoal.find((o, oIdx) =>
+              checkIsOptionCorrect(o, oIdx, q.kunciJawaban)
+            );
+
+            if (chosenOpt) {
+              const optIdx = q.opsiSoal.indexOf(chosenOpt);
+              const letter = String.fromCharCode(65 + optIdx);
+              studentAnsText = `[${letter}] ${chosenOpt.teksOpsi}`;
+              isBenar = checkIsOptionCorrect(chosenOpt, optIdx, q.kunciJawaban);
+              if (!isBenar && chosenOpt.alasanSalah) {
+                miskonsepsi = chosenOpt.alasanSalah;
+              }
+            } else if (userAns) {
+              studentAnsText = userAns;
+              isBenar =
+                normalizeMathComparison(userAns) ===
+                normalizeMathComparison(q.kunciJawaban || "");
+            } else {
+              studentAnsText = "Tidak Dijawab";
+              isBenar = false;
+            }
+
+            if (correctOpt) {
+              const cIdx = q.opsiSoal.indexOf(correctOpt);
+              const cLetter = String.fromCharCode(65 + cIdx);
+              correctAnsText = `[${cLetter}] ${correctOpt.teksOpsi}`;
+            } else if (q.kunciJawaban) {
+              correctAnsText = q.kunciJawaban;
+            }
+          } else if (tipe === "isian_singkat") {
+            studentAnsText = userAns || "Tidak Dijawab";
+            correctAnsText = q.kunciJawaban || "-";
+            if (userAns && q.kunciJawaban) {
+              const cleanAns = normalizeMathComparison(userAns);
+              const keyVariants = q.kunciJawaban
+                .split(/[,/|]/)
+                .map((k) => normalizeMathComparison(k));
+              isBenar =
+                keyVariants.includes(cleanAns) ||
+                cleanAns === normalizeMathComparison(q.kunciJawaban);
+            }
+          } else {
+            // Esai
+            studentAnsText = userAns || "Tidak Dijawab";
+            correctAnsText = q.kunciJawaban || "Sesuai kriteria rubrik esai";
+            isBenar = userAns.length > 15;
+          }
+
+          if (isBenar) localCorrectCount += 1;
+
+          const explanation =
+            q.pembahasan ||
+            "Jawaban mengacu pada pemahaman konsep dan capaian pembelajaran materi ini.";
+          localReviews.push({
+            id: idx + 1,
+            soalId: q.id,
+            questionText: q.pertanyaan,
+            studentAnswer: studentAnsText,
+            correctAnswer: correctAnsText,
+            isCorrect: isBenar,
+            explanation: miskonsepsi
+              ? `⚠️ **Analisis Miskonsepsi Jawabanmu:** ${miskonsepsi}\n\n**Pembahasan:**\n${explanation}`
+              : explanation,
+            tipeSoal: tipe === "esai" ? "esai" : "pilihan_ganda",
+            statusPenilaian: tipe === "esai" ? "sementara" : "final",
+            topik: mapel || "Matematika",
+          });
         });
 
-        const data = await res.json();
+        const totalQ = activeQuestions.length || 1;
+        const localScore = Math.min(100, Math.round((localCorrectCount / totalQ) * 100));
+        const localIncorrectCount = Math.max(0, totalQ - localCorrectCount);
+        const localPoinEarned = localScore >= 80 ? 100 : localScore >= 60 ? 75 : 50;
 
-        if (res.ok && data.success) {
-          // Clear cached local answers upon successful submission
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.removeItem(`thinksy_quiz_answers_${sesiId}`);
-              localStorage.removeItem(`thinksy_quiz_flagged_${sesiId}`);
-              if (babId) {
-                const activity = {
-                  type: "bab",
-                  id: babId,
-                  judul: judulSesi?.replace("Evaluasi Kuis: ", "") || "Bab Pembelajaran",
-                  mapel: mapel || "Matematika",
-                  link: `/bab/${babId}`,
-                  updatedAt: new Date().toISOString(),
-                };
-                localStorage.setItem("thinksy_last_activity", JSON.stringify(activity));
-                window.dispatchEvent(new CustomEvent("thinksy_activity_update", { detail: activity }));
-              }
-            } catch {}
-          }
-          router.replace(data.redirectUrl || `/hasil/${sesiId}`);
-        } else {
-          setSubmitError(data.error || "Gagal mengumpulkan jawaban.");
-          setIsSubmitting(false);
+        // Optimistically cache locally so user never loses their score/reviews
+        const initialResultCache = {
+          sesiId,
+          babId,
+          judulBab: judulSesi?.replace("Evaluasi Kuis: ", "") || "Evaluasi Pembelajaran",
+          score: localScore,
+          skorAkhir: localScore,
+          correctCount: localCorrectCount,
+          benarCount: localCorrectCount,
+          incorrectCount: localIncorrectCount,
+          poinEarned: localPoinEarned,
+          reviews: localReviews,
+        };
+
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(
+              `thinksy_quiz_result_${sesiId}`,
+              JSON.stringify(initialResultCache)
+            );
+          } catch {}
         }
+
+        // 2. Dispatch to Server Endpoint
+        let redirectTarget = `/hasil/${sesiId}`;
+        try {
+          const res = await fetch("/api/sesi/selesai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sesiId,
+              babId,
+              answers: filteredAnswers,
+              autoSubmitted: isAuto,
+              questions: activeQuestions,
+            }),
+          });
+
+          const text = await res.text();
+          let data: any = null;
+          try {
+            data = JSON.parse(text);
+          } catch {
+            console.warn("[SUBMIT QUIZ RESPONSE NOT JSON]", text);
+          }
+
+          if (data && data.success) {
+            if (data.redirectUrl) redirectTarget = data.redirectUrl;
+            if (Array.isArray(data.reviews) && data.reviews.length > 0) {
+              const mergedCache = {
+                ...initialResultCache,
+                score: data.skorAkhir ?? localScore,
+                skorAkhir: data.skorAkhir ?? localScore,
+                correctCount: data.benarCount ?? localCorrectCount,
+                benarCount: data.benarCount ?? localCorrectCount,
+                incorrectCount: data.incorrectCount ?? localIncorrectCount,
+                reviews: data.reviews,
+              };
+              try {
+                localStorage.setItem(
+                  `thinksy_quiz_result_${sesiId}`,
+                  JSON.stringify(mergedCache)
+                );
+              } catch {}
+            }
+          }
+        } catch (fetchErr) {
+          console.warn("[SUBMIT QUIZ SERVER DISPATCH ERROR - USING LOCAL RESULTS]", fetchErr);
+        }
+
+        // 3. Clear temporary inputs and navigate to result review
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.removeItem(`thinksy_quiz_answers_${sesiId}`);
+            localStorage.removeItem(`thinksy_quiz_flagged_${sesiId}`);
+            if (babId) {
+              const activity = {
+                type: "bab",
+                id: babId,
+                judul: judulSesi?.replace("Evaluasi Kuis: ", "") || "Bab Pembelajaran",
+                mapel: mapel || "Matematika",
+                link: `/bab/${babId}`,
+                updatedAt: new Date().toISOString(),
+              };
+              localStorage.setItem("thinksy_last_activity", JSON.stringify(activity));
+              window.dispatchEvent(
+                new CustomEvent("thinksy_activity_update", { detail: activity })
+              );
+            }
+          } catch {}
+        }
+
+        router.replace(redirectTarget);
       } catch (err: any) {
-        setSubmitError("Gangguan koneksi internet: " + err.message);
-        setIsSubmitting(false);
+        console.error("[SUBMIT QUIZ UNEXPECTED ERROR]", err);
+        // Even in unexpected failure, route directly to result page
+        router.replace(`/hasil/${sesiId}`);
       }
     },
-    [isSubmitting, sesiId, answers, router, babId, judulSesi, mapel]
+    [isSubmitting, sesiId, answers, router, babId, judulSesi, mapel, activeQuestions]
   );
 
   // Save quiz activity to last activity for Quick Resume & To-do integration

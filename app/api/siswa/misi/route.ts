@@ -1,15 +1,7 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { autoClaimMisi } from "@/lib/misi";
 
-// ─── Helper: Auto-klaim misi (Dinonaktifkan demi kepatuhan Modul MVP) ────────
-export async function autoClaimMisi(
-  _adminDb: ReturnType<typeof createAdminClient>,
-  _siswaId: string,
-  _judulKeyword: string
-): Promise<{ claimed: boolean; poinDitambahkan: number; poinTotal: number }> {
-  // Sesuai modul MVP Handbook §7: Dilarang gamifikasi (leaderboard, poin, streak, badge).
-  return { claimed: false, poinDitambahkan: 0, poinTotal: 0 };
-}
+export { autoClaimMisi };
 
 // ─── GET: Ambil misi harian siswa (Kosong sesuai batasan MVP) ───────────────
 export async function GET() {

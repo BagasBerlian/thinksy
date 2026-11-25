@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
 
@@ -42,13 +42,50 @@ export default function ExamResultClient({
 }: ExamResultClientProps) {
   const [filter, setFilter] = useState<"all" | "correct" | "incorrect">("all");
 
-  const filteredReviews = reviews.filter((rev) => {
+  const [activeScore, setActiveScore] = useState(score);
+  const [activeReviews, setActiveReviews] = useState<QuestionReview[]>(reviews);
+  const [activeCorrectCount, setActiveCorrectCount] = useState(correctCount);
+  const [activeIncorrectCount, setActiveIncorrectCount] = useState(incorrectCount);
+  const [activePoinEarned, setActivePoinEarned] = useState(poinEarned);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !sesiId) return;
+    try {
+      const cached = localStorage.getItem(`thinksy_quiz_result_${sesiId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && Array.isArray(parsed.reviews) && parsed.reviews.length > 0) {
+          const isFallbackReviews =
+            reviews.length === 0 || reviews.every((r) => r.studentAnswer === r.correctAnswer);
+          if (isFallbackReviews || parsed.reviews.length >= reviews.length) {
+            setActiveScore(parsed.score ?? parsed.skorAkhir ?? score);
+            setActiveReviews(parsed.reviews);
+            setActiveCorrectCount(parsed.correctCount ?? parsed.benarCount ?? correctCount);
+            setActiveIncorrectCount(
+              parsed.incorrectCount ??
+                Math.max(
+                  0,
+                  parsed.reviews.length - (parsed.correctCount ?? parsed.benarCount ?? 0)
+                )
+            );
+            setActivePoinEarned(parsed.poinEarned ?? poinEarned);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[EXAM RESULT REHYDRATE NOTE]", e);
+    }
+  }, [sesiId, score, reviews, correctCount, incorrectCount, poinEarned]);
+
+  const effectiveTotalQuestions = activeReviews.length > 0 ? activeReviews.length : totalQuestions;
+
+  const filteredReviews = activeReviews.filter((rev) => {
     if (filter === "correct") return rev.isCorrect;
     if (filter === "incorrect") return !rev.isCorrect;
     return true;
   });
 
-  const incorrectReviews = reviews.filter((r) => !r.isCorrect);
+  const incorrectReviews = activeReviews.filter((r) => !r.isCorrect);
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] text-slate-900 pb-20 font-sans">
@@ -97,7 +134,7 @@ export default function ExamResultClient({
             </div>
 
             <div className="flex items-baseline gap-1.5 bg-emerald-50 border border-emerald-200/80 px-5 py-3 rounded-2xl self-start sm:self-auto shadow-2xs">
-              <span className="text-2xl sm:text-3xl font-black text-emerald-800 font-heading">{score}</span>
+              <span className="text-2xl sm:text-3xl font-black text-emerald-800 font-heading">{activeScore}</span>
               <span className="text-xs font-bold text-emerald-600">/ 100</span>
             </div>
           </div>
@@ -106,28 +143,28 @@ export default function ExamResultClient({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
               <div className="text-[11px] font-medium text-slate-500">Skor Akhir</div>
-              <div className="text-xl font-black text-slate-900 mt-0.5">{score}</div>
+              <div className="text-xl font-black text-slate-900 mt-0.5">{activeScore}</div>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
               <div className="text-[11px] font-medium text-slate-500">Jawaban Benar</div>
               <div className="text-xl font-black text-slate-900 mt-0.5">
-                {correctCount}{" "}
-                <span className="text-xs font-normal text-slate-400">/ {totalQuestions}</span>
+                {activeCorrectCount}{" "}
+                <span className="text-xs font-normal text-slate-400">/ {effectiveTotalQuestions}</span>
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
               <div className="text-[11px] font-medium text-slate-500">Jawaban Salah</div>
               <div className="text-xl font-black text-slate-900 mt-0.5">
-                {incorrectCount}{" "}
+                {activeIncorrectCount}{" "}
                 <span className="text-xs font-normal text-slate-400">soal</span>
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/70">
               <div className="text-[11px] font-bold text-amber-800">Poin Belajar</div>
-              <div className="text-xl font-black text-amber-900 mt-0.5">+{poinEarned} XP</div>
+              <div className="text-xl font-black text-amber-900 mt-0.5">+{activePoinEarned} XP</div>
             </div>
           </div>
         </section>
@@ -184,7 +221,7 @@ export default function ExamResultClient({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Semua ({reviews.length})
+                Semua ({activeReviews.length})
               </button>
               <button
                 type="button"
@@ -195,7 +232,7 @@ export default function ExamResultClient({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Benar ({correctCount})
+                Benar ({activeCorrectCount})
               </button>
               <button
                 type="button"
@@ -206,7 +243,7 @@ export default function ExamResultClient({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Salah ({incorrectCount})
+                Salah ({activeIncorrectCount})
               </button>
             </div>
           </div>
