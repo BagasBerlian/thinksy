@@ -21,7 +21,6 @@ import {
   X,
   ExternalLink,
   Shield,
-  Layers,
   Mail,
   GraduationCap,
 } from "lucide-react";
@@ -248,11 +247,11 @@ export default function ClassroomTopBar({
           </button>
 
           {isAppsMenuOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white rounded-3xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 mt-2 w-72 bg-white rounded-3xl shadow-2xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-2 mb-2">
                 Aplikasi & Fitur Belajar
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => {
                     setIsAppsMenuOpen(false);
@@ -264,19 +263,6 @@ export default function ClassroomTopBar({
                     <FileText className="w-5 h-5" />
                   </div>
                   <span className="text-[11px] font-medium text-slate-700">{t.notes}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setIsAppsMenuOpen(false);
-                    router.push("/ujian");
-                  }}
-                  className="flex flex-col items-center justify-center p-3 rounded-2xl hover:bg-slate-100 transition text-center cursor-pointer group"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
-                    <Layers className="w-5 h-5" />
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-700">{t.examRoom}</span>
                 </button>
 
                 <button
