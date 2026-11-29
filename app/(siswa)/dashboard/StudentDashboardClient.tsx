@@ -18,7 +18,6 @@ import {
 } from "./types";
 
 // Sub-components
-import StudentNavbar from "./components/layout/StudentNavbar";
 import TabBelajar from "./components/tabs/TabBelajar";
 
 // Google Classroom Layout Components
@@ -37,8 +36,6 @@ import AttendanceModal from "./components/attendance/AttendanceModal";
 import UatDevMenu from "./components/attendance/UatDevMenu";
 import StudentNotesModal from "./components/modals/StudentNotesModal";
 import JoinClassModal from "./components/modals/JoinClassModal";
-import StudentAiAssistantModal from "./components/modals/StudentAiAssistantModal";
-import GlobalDiscussionModal from "./components/modals/GlobalDiscussionModal";
 import StudentProfileModal from "./components/modals/StudentProfileModal";
 import SettingsModal from "./components/modals/SettingsModal";
 import HelpCenterModal from "./components/modals/HelpCenterModal";
@@ -71,9 +68,6 @@ export default function StudentDashboardClient({
 }: StudentDashboardProps) {
   // Navigation Tabs State & Google Classroom View Mode
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<
-    "Home" | "Belajar" | "Ruang Ujian" | "Peringkat" | "Pencapaian"
-  >("Home");
   const [classroomView, setClassroomView] = useState<ClassroomViewMode>("home");
   const [selectedSubjectClass, setSelectedSubjectClass] = useState<string>("Matematika");
   const [selectedClassId, setSelectedClassId] = useState<string>("mat-8");
@@ -142,8 +136,6 @@ export default function StudentDashboardClient({
     }
     return deduplicateClasses(classesData || []);
   });
-  const [isGamesModalOpen, setIsGamesModalOpen] = useState(false);
-  const [isGlobalChatOpen, setIsGlobalChatOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
@@ -484,7 +476,6 @@ export default function StudentDashboardClient({
     } else if (tabParam === "matematika" || tabParam === "stream") {
       setClassroomView("matematika");
     } else if (tabParam === "belajar" || tabParam === "home") {
-      setActiveTab("Home");
       setClassroomView("home");
     }
   }, [searchParams]);
@@ -501,7 +492,6 @@ export default function StudentDashboardClient({
       setIsSidebarOpen(false);
     }
     if (view === "home") {
-      setActiveTab("Home");
       if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (view === "todo" || view === "matematika") {
       if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
