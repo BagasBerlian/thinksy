@@ -11,6 +11,7 @@ import {
   archiveSharedClass,
   restoreSharedClass,
 } from "@/lib/shared-classes";
+import { removeClassFromAllStudents } from "@/lib/student-enrollments";
 
 export async function GET() {
   try {
@@ -115,6 +116,9 @@ export async function DELETE(req: Request) {
     }
 
     const ok = deleteSharedClass(classId);
+    if (ok) {
+      removeClassFromAllStudents(classId);
+    }
     const deletedClassIds = getDeletedClassIds();
 
     return NextResponse.json({

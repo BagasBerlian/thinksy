@@ -476,7 +476,7 @@ export default function GuruDashboardClient({
       notifyClassUpdated();
 
       // Sinkronkan ke server registry sehingga siswa bisa langsung bergabung dengan token
-      fetch("/api/classroom/classes", {
+      await fetch("/api/classroom/classes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newClass),
@@ -644,6 +644,7 @@ export default function GuruDashboardClient({
             />
           ) : activeView === "calendar" ? (
             <GuruClassroomCalendarView
+              classes={classes}
               onBackToClass={() => handleSelectView(activeClassId || "mat-8")}
             />
           ) : activeView === "archived" ? (

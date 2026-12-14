@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getDashboardPathForRole, isStaffRole } from "@/lib/auth/server-guard";
 import StudentDashboardClient from "./StudentDashboardClient";
 import { normalizeMapel } from "@/lib/mapel";
-import { isClassDeleted, isClassArchived, getAllSharedClasses } from "@/lib/shared-classes";
+import { getStudentJoinedClasses } from "@/lib/student-enrollments";
+import { filterAgendasForStudent, mergeDbAndStoredAgendas } from "@/lib/academic-agendas";
 import { StudentDashboardProps, SekolahData, PeerStudent, ClassroomCardItem, deduplicateClasses } from "./types";
 
 export default async function SiswaDashboardPage() {
@@ -437,25 +438,11 @@ export default async function SiswaDashboardPage() {
     });
   }
 
-  // 4. Fetch Agenda Akademik Kalender dari Supabase
-  let agendasData: any[] = [];
-  const { data: dbAgendas } = await supabase
+  // 4. Fetch Agenda Akademik Kalender dari Supabase & store server (difilter per kelas & ID siswa di bawah)
+  const { data: dbAgendas } = await adminSupabase
     .from("agenda_akademik")
     .select("*")
     .order("tanggal", { ascending: true });
-
-  if (dbAgendas) {
-    agendasData = dbAgendas.map((a: any) => ({
-      id: a.id,
-      judul: a.judul,
-      deskripsi: a.deskripsi,
-      kategori: a.kategori || "agenda",
-      tanggal: a.tanggal,
-      jam_mulai: a.jam_mulai,
-      jam_selesai: a.jam_selesai,
-      lokasi: a.lokasi,
-    }));
-  }
 
   // 5. Ujian & Ulangan terintegrasi real-time dari database ujian
   let examsData: any[] = [];
@@ -650,96 +637,17 @@ export default async function SiswaDashboardPage() {
     };
   }
 
-  // 6. Fetch real classes and assigned teachers directly from database (Google Classroom Cards)
-  let classesData: ClassroomCardItem[] = [];
-  try {
-    const { data: rawDbClasses } = await adminSupabase
-      .from("kelas")
-      .select(`
-        id,
-        nama_kelas,
-        wali_kelas_id,
-        profil:wali_kelas_id (
-          id,
-          nama_lengkap,
-          foto_url
-        )
-      `)
-      .order("dibuat_pada", { ascending: true });
+  // 6. Fetch enrolled classes strictly for the logged-in student (empty [] if never joined)
+  const classesData: ClassroomCardItem[] = deduplicateClasses(
+    getStudentJoinedClasses(user.id) as ClassroomCardItem[]
+  );
 
-    // Also fetch all guru in case a class has no wali_kelas_id
-    const { data: allGurus } = await adminSupabase
-      .from("profil")
-      .select("id, nama_lengkap, foto_url")
-      .eq("peran", "guru")
-      .order("dibuat_pada", { ascending: true });
-
-    const fallbackGuru = allGurus && allGurus.length > 0 ? allGurus[0] : null;
-
-    if (rawDbClasses && rawDbClasses.length > 0) {
-      // Sesuai aturan kontrak MVP & integrasi dengan Ruang Belajar: hanya ada mapel "Matematika"
-      const mathClass =
-        rawDbClasses.find((k) => k.nama_kelas.toLowerCase().includes("matematika")) ||
-        rawDbClasses[0];
-
-      const isDel =
-        isClassDeleted(mathClass?.id || "") ||
-        isClassDeleted(mathClass?.nama_kelas || "") ||
-        isClassDeleted("mat-8") ||
-        isClassDeleted("matematika") ||
-        isClassArchived(mathClass?.id || "") ||
-        isClassArchived(mathClass?.nama_kelas || "") ||
-        isClassArchived("mat-8") ||
-        isClassArchived("matematika");
-
-      if (!isDel) {
-        const rawTeacher: any = mathClass?.profil;
-        const teacherObj: any = Array.isArray(rawTeacher)
-          ? rawTeacher[0]
-          : rawTeacher || (allGurus && allGurus.length > 0 ? allGurus[0] : fallbackGuru);
-        const namaGuru: string = teacherObj?.nama_lengkap || "Ibu Rani Kamayasha, S.Pd.";
-        const fotoGuru: string | null = teacherObj?.foto_url || null;
-
-        classesData = [
-          {
-            id: "mat-8",
-            nama_kelas: "Matematika",
-            nama_guru: namaGuru,
-            foto_guru: fotoGuru,
-            banner_color: "#1967D2",
-            banner_pattern: "matematika" as const,
-          },
-        ];
-      }
-    }
-  } catch (err) {
-    console.error("Error fetching classes from database:", err);
-  }
-
-  // Graceful fallback strictly for Matematika jika belum dihapus atau diarsipkan guru
-  if (
-    classesData.length === 0 &&
-    !isClassDeleted("mat-8") &&
-    !isClassDeleted("matematika") &&
-    !isClassDeleted("class_matematika") &&
-    !isClassArchived("mat-8") &&
-    !isClassArchived("matematika") &&
-    !isClassArchived("class_matematika")
-  ) {
-    classesData = [
-      {
-        id: "mat-8",
-        nama_kelas: "Matematika",
-        nama_guru: "Ibu Rani Kamayasha, S.Pd.",
-        foto_guru: null,
-        banner_color: "#1967D2",
-        banner_pattern: "matematika",
-      },
-    ];
-  }
-
-  // Pastikan deduplikasi mutlak agar mapel tidak pernah double
-  classesData = deduplicateClasses(classesData);
+  // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, kelas yang diikuti, atau ID siswa ini
+  const agendasData = filterAgendasForStudent(
+    mergeDbAndStoredAgendas(dbAgendas || []),
+    user.id,
+    classesData
+  );
 
   return (
     <Suspense fallback={null}>

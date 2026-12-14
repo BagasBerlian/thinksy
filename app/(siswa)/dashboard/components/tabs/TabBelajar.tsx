@@ -82,6 +82,7 @@ interface TabBelajarProps {
   onOpenCalendar?: () => void;
   onOpenTodo?: () => void;
   classesData?: ClassroomCardItem[];
+  onOpenJoinClass?: () => void;
   onLeaveClass?: (classId: string, className: string) => void;
   onCancelLeaveRequest?: (classId: string) => void;
 }
@@ -109,6 +110,7 @@ export default function TabBelajar({
   onOpenCalendar,
   onOpenTodo,
   classesData = [],
+  onOpenJoinClass,
   onLeaveClass,
   onCancelLeaveRequest,
 }: TabBelajarProps) {
@@ -118,18 +120,16 @@ export default function TabBelajar({
   const [openCardMenu, setOpenCardMenu] = useState<string | null>(null);
   const [leavingClass, setLeavingClass] = useState<{ id: string; name: string } | null>(null);
 
-  // Pending unenroll requests tracking
-  const [pendingUnenrollClassIds, setPendingUnenrollClassIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("thinksy_pending_unenroll_classes");
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
+  // Pending unenroll requests tracking (scoped per studentId)
+  const pendingStorageKey = `thinksy_pending_unenroll_classes_${studentId || "anon"}`;
+  const [pendingUnenrollClassIds, setPendingUnenrollClassIds] = useState<string[]>([]);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem(pendingStorageKey);
+      if (saved) setPendingUnenrollClassIds(JSON.parse(saved));
+    } catch {}
+
     async function loadPendingRequests() {
       try {
         const res = await fetch("/api/classroom/unenroll-request");
@@ -137,11 +137,11 @@ export default function TabBelajar({
           const data = await res.json();
           if (Array.isArray(data.requests)) {
             const pendingList = data.requests
-              .filter((r: any) => r.status === "pending")
+              .filter((r: any) => r.status === "pending" && (!studentId || r.studentId === studentId))
               .map((r: any) => r.classId);
             setPendingUnenrollClassIds(pendingList);
             try {
-              localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(pendingList));
+              localStorage.setItem(pendingStorageKey, JSON.stringify(pendingList));
             } catch {}
           }
         }
@@ -164,7 +164,7 @@ export default function TabBelajar({
     };
 
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "thinksy_pending_unenroll_classes" && e.newValue) {
+      if (e.key === pendingStorageKey && e.newValue) {
         try {
           setPendingUnenrollClassIds(JSON.parse(e.newValue));
         } catch {}
@@ -183,16 +183,16 @@ export default function TabBelajar({
       window.removeEventListener("thinksy_unenroll_rejected", handleUnenrollDone);
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, []);
+  }, [pendingStorageKey, studentId]);
 
   const handleCancelLeave = (classId: string) => {
     if (onCancelLeaveRequest) {
       onCancelLeaveRequest(classId);
     } else {
       try {
-        const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
+        const pending = JSON.parse(localStorage.getItem(pendingStorageKey) || "[]");
         const filtered = pending.filter((id: string) => id !== classId);
-        localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(filtered));
+        localStorage.setItem(pendingStorageKey, JSON.stringify(filtered));
       } catch {}
       fetch("/api/classroom/unenroll-request", {
         method: "POST",
@@ -215,10 +215,10 @@ export default function TabBelajar({
       onLeaveClass(target.id, target.name);
     } else {
       try {
-        const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
+        const pending = JSON.parse(localStorage.getItem(pendingStorageKey) || "[]");
         if (!pending.includes(target.id)) {
           pending.push(target.id);
-          localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(pending));
+          localStorage.setItem(pendingStorageKey, JSON.stringify(pending));
         }
       } catch {}
 
@@ -598,11 +598,34 @@ export default function TabBelajar({
     };
   }, []);
 
-  // Due Soon: Bab & Kelas Baru Terjadwal Real-Time dari Guru
-  const liveScheduledItems = useDueSoonItems();
+  // Due Soon: Bab & Kelas Baru Terjadwal Real-Time dari Guru (hanya untuk kelas yang sudah diikuti siswa)
+  const rawScheduledItems = useDueSoonItems();
+  const liveScheduledItems = useMemo(() => {
+    if (!classesData || classesData.length === 0) return [];
+    const enrolledIds = new Set(
+      classesData.map((c) => (c.id || "").toLowerCase().trim()).filter(Boolean)
+    );
+    const enrolledSubjects = classesData
+      .map((c) => ((c as any).mata_pelajaran || c.nama_kelas || "").toLowerCase().trim())
+      .filter(Boolean);
+
+    return rawScheduledItems.filter((item) => {
+      const itemClassId = (item.classId || "").toLowerCase().trim();
+      const itemSubject = (item.subjectName || "").toLowerCase().trim();
+      if (itemClassId && enrolledIds.has(itemClassId)) return true;
+      if (
+        itemSubject &&
+        enrolledSubjects.some((s) => s.includes(itemSubject) || itemSubject.includes(s))
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [rawScheduledItems, classesData]);
 
   // Due soon items: Agenda item / bab coming soon terintegrasi real time
   const dueSoonItems = useMemo(() => {
+    const hasEnrolledClasses = Boolean(classesData && classesData.length > 0);
     const allAgendas = [...(agendasData || [])];
     if (typeof window !== "undefined") {
       try {
@@ -619,24 +642,26 @@ export default function TabBelajar({
       } catch {}
     }
 
-    // Sambungkan bab dari allChapters yang berstatus coming soon
-    const existingTitles = new Set(allAgendas.map((a) => a.judul?.toLowerCase()));
-    allChapters.forEach((ch: any) => {
-      if (ch.is_coming_soon || (ch.status && ch.status.toLowerCase().includes("coming"))) {
-        if (!existingTitles.has(ch.judul?.toLowerCase())) {
-          allAgendas.push({
-            id: `cs-${ch.id}`,
-            judul: ch.judul,
-            deskripsi: ch.deskripsi || "Bab mendatang yang telah dijadwalkan oleh guru.",
-            kategori: "bab_coming_soon",
-            tanggal: ch.tanggal_rilis || "2026-10-25",
-            jam_mulai: "07:30:00",
-            jam_selesai: "09:00:00",
-            lokasi: "Ruang Belajar Matematika",
-          });
+    // Sambungkan bab dari allChapters hanya jika siswa sudah bergabung ke kelas terkait
+    if (hasEnrolledClasses) {
+      const existingTitles = new Set(allAgendas.map((a) => a.judul?.toLowerCase()));
+      allChapters.forEach((ch: any) => {
+        if (ch.is_coming_soon || (ch.status && ch.status.toLowerCase().includes("coming"))) {
+          if (!existingTitles.has(ch.judul?.toLowerCase())) {
+            allAgendas.push({
+              id: `cs-${ch.id}`,
+              judul: ch.judul,
+              deskripsi: ch.deskripsi || "Bab mendatang yang telah dijadwalkan oleh guru.",
+              kategori: "bab_coming_soon",
+              tanggal: ch.tanggal_rilis || "2026-10-25",
+              jam_mulai: "07:30:00",
+              jam_selesai: "09:00:00",
+              lokasi: "Ruang Belajar Matematika",
+            });
+          }
         }
-      }
-    });
+      });
+    }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -647,11 +672,12 @@ export default function TabBelajar({
     return allAgendas.filter((item) => {
       if (!item.tanggal) return false;
       const isComingSoon = item.kategori === "bab_coming_soon";
+      if (isComingSoon && !hasEnrolledClasses) return false;
       const itemDate = new Date(item.tanggal);
       const isWithinWindow = itemDate >= today && itemDate <= endWindow;
       return isComingSoon || isWithinWindow;
     });
-  }, [agendasData, allChapters, agendaVersion]);
+  }, [agendasData, allChapters, agendaVersion, classesData]);
 
   // Dynamic active resume item: use lastActivity or fallback to first chapter
   const activeResumeItem =
@@ -1233,37 +1259,34 @@ export default function TabBelajar({
           </div>
         </div>
 
-        {/* Classes Grid (Terintegrasi Penuh: Matematika, IPA, dan Kelas Guru Lainnya) */}
-        {classesData && classesData.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs">
+        {/* Classes Grid (Hanya menampilkan kelas yang benar-benar diikuti oleh siswa ini) */}
+        {!classesData || classesData.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-slate-200 p-10 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs">
             <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
               <Folder className="w-7 h-7" />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h3 className="text-base font-bold text-slate-800">
                 Belum ada kelas yang diikuti
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm">
-                Kelas Anda telah selesai atau di-unenroll oleh pengampu. Anda dapat bergabung kembali ke kelas baru menggunakan token kelas dari guru.
+              <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
+                Anda belum tergabung ke kelas mana pun. Gunakan kode kelas dari guru untuk bergabung dan mulai belajar.
               </p>
             </div>
+            {onOpenJoinClass && (
+              <button
+                type="button"
+                onClick={onOpenJoinClass}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer active:scale-95"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Gabung ke Kelas</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {deduplicateClasses(
-              classesData && classesData.length > 0
-                ? classesData
-                : [
-                    {
-                      id: "mat-8",
-                      nama_kelas: "Matematika (Kelas 8)",
-                      nama_guru: "Ibu Siti Rahmawati, M.Pd.",
-                      foto_guru: "/images/foto-guru.jpg",
-                      banner_color: "#1967D2",
-                      banner_pattern: "matematika" as const,
-                    },
-                  ]
-            ).map((cls, idx) => {
+            {deduplicateClasses(classesData).map((cls, idx) => {
             const isMenuOpen = openCardMenu === cls.id;
             const rawName = (cls.nama_kelas || "").toLowerCase();
             const rawSubj = (cls.mata_pelajaran || "").toLowerCase();

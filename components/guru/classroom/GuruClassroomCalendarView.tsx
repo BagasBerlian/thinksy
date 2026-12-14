@@ -26,6 +26,9 @@ import {
   Eye,
   Edit3,
   CalendarDays,
+  Users,
+  UserCheck,
+  Search,
 } from "lucide-react";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
 import { FormattedNotesView } from "@/components/ui/FormattedNotesView";
@@ -33,16 +36,35 @@ import { FormattedNotesView } from "@/components/ui/FormattedNotesView";
 export interface AcademicAgendaItem {
   id: string;
   judul: string;
-  deskripsi?: string;
-  kategori: "kbm" | "tugas" | "ujian";
+  deskripsi?: string | null;
+  kategori: "kbm" | "tugas" | "ujian" | "ulangan" | "agenda" | "bab_coming_soon";
   tanggal: string; // YYYY-MM-DD
   jam: string;
   lokasi: string;
   badgeLabel?: string;
   siswaCount?: number;
+  target_type?: "all" | "class" | "student";
+  target_class_ids?: string[];
+  target_class_names?: string[];
+  target_student_ids?: string[];
+  target_student_names?: string[];
+}
+
+interface TargetClassOption {
+  id: string;
+  name: string;
+  mapel?: string;
+  code?: string;
+}
+
+interface TargetStudentOption {
+  id: string;
+  nama_lengkap: string;
+  nisn?: string | null;
 }
 
 interface GuruClassroomCalendarViewProps {
+  classes?: any[];
   onBackToClass?: () => void;
 }
 
@@ -140,18 +162,40 @@ const INITIAL_AGENDAS: AcademicAgendaItem[] = [
   },
 ];
 
-export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewProps) {
-  // Calendar month & year navigator (2026 - 2027)
-  const [currentYear, setCurrentYear] = useState<number>(2026);
-  const [currentMonth, setCurrentMonth] = useState<number>(9); // 0-indexed: 9 = Oktober
+export default function GuruClassroomCalendarView({
+  classes = [],
+}: GuruClassroomCalendarViewProps) {
+  const nowDate = useMemo(() => new Date(), []);
+  const todayStr = useMemo(() => {
+    const y = nowDate.getFullYear();
+    const m = String(nowDate.getMonth() + 1).padStart(2, "0");
+    const d = String(nowDate.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }, [nowDate]);
+
+  // Calendar month & year navigator
+  const [currentYear, setCurrentYear] = useState<number>(() => nowDate.getFullYear());
+  const [currentMonth, setCurrentMonth] = useState<number>(() => nowDate.getMonth());
 
   // Selected date for viewing / editing
-  const [selectedDateStr, setSelectedDateStr] = useState<string>("2026-10-19");
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(() => todayStr);
   const [agendas, setAgendas] = useState<AcademicAgendaItem[]>(INITIAL_AGENDAS);
+  const [isLoadingAgendas, setIsLoadingAgendas] = useState<boolean>(true);
+
+  // Target Audiens Options (Classes & Students)
+  const [availableClasses, setAvailableClasses] = useState<TargetClassOption[]>(() =>
+    (classes || []).map((c: any) => ({
+      id: c.id,
+      name: c.name || c.nama_kelas || c.mapel || c.id,
+      mapel: c.mapel || c.mata_pelajaran,
+      code: c.subjectCode || c.kode_kelas,
+    }))
+  );
+  const [availableStudents, setAvailableStudents] = useState<TargetStudentOption[]>([]);
 
   // Popup Modal State (Untuk bikin jadwal saat pencet nomor)
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalDateStr, setModalDateStr] = useState<string>("2026-10-19");
+  const [modalDateStr, setModalDateStr] = useState<string>(() => todayStr);
   const [editingAgendaId, setEditingAgendaId] = useState<string | null>(null);
 
   // Simple Form Inputs
@@ -160,11 +204,68 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
   const [isPreviewNotes, setIsPreviewNotes] = useState(false);
   const [formJam, setFormJam] = useState("Pukul 09:00 WIB");
   const [formKategori, setFormKategori] = useState<"tugas" | "kbm" | "ujian">("tugas");
-  const [formLokasi, setFormLokasi] = useState("Ruang 8-A");
+  const [formLokasi, setFormLokasi] = useState("Ruang Kelas");
+  const [formTargetType, setFormTargetType] = useState<"all" | "class" | "student">("all");
+  const [formTargetClassIds, setFormTargetClassIds] = useState<string[]>([]);
+  const [formTargetStudentIds, setFormTargetStudentIds] = useState<string[]>([]);
+  const [manualStudentIdInput, setManualStudentIdInput] = useState("");
+  const [studentSearchQuery, setStudentSearchQuery] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: "success" | "info" } | null>(
     null
   );
+
+  // Load persisted agendas + class & student target options from server
+  useEffect(() => {
+    let active = true;
+    async function loadServerAgendas() {
+      try {
+        const res = await fetch("/api/guru/agenda?includeTargets=1");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active) return;
+
+        if (Array.isArray(data.agendas)) {
+          const mappedServer: AcademicAgendaItem[] = data.agendas.map((a: any) => ({
+            id: a.id,
+            judul: a.judul,
+            deskripsi: a.deskripsi || "",
+            kategori: a.kategori || "agenda",
+            tanggal: a.tanggal,
+            jam: a.jam || a.jam_mulai || "07:30 - 09:00 WIB",
+            lokasi: a.lokasi || "Ruang Kelas",
+            target_type: a.target_type || "all",
+            target_class_ids: Array.isArray(a.target_class_ids) ? a.target_class_ids : [],
+            target_class_names: Array.isArray(a.target_class_names) ? a.target_class_names : [],
+            target_student_ids: Array.isArray(a.target_student_ids) ? a.target_student_ids : [],
+            target_student_names: Array.isArray(a.target_student_names) ? a.target_student_names : [],
+          }));
+          setAgendas(mappedServer);
+        }
+
+        if (Array.isArray(data.availableClasses)) {
+          setAvailableClasses((prev) => {
+            const byId = new Map<string, TargetClassOption>();
+            prev.forEach((c) => byId.set(c.id, c));
+            data.availableClasses.forEach((c: TargetClassOption) => byId.set(c.id, c));
+            return Array.from(byId.values());
+          });
+        }
+
+        if (Array.isArray(data.availableStudents)) {
+          setAvailableStudents(data.availableStudents);
+        }
+      } catch (err) {
+        console.warn("[GURU AGENDA LOAD ERROR]", err);
+      } finally {
+        if (active) setIsLoadingAgendas(false);
+      }
+    }
+    loadServerAgendas();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -339,12 +440,12 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
   };
 
   const handleJumpToToday = () => {
-    setCurrentYear(2026);
-    setCurrentMonth(9); // Oktober
-    setSelectedDateStr("2026-10-19");
+    setCurrentYear(nowDate.getFullYear());
+    setCurrentMonth(nowDate.getMonth());
+    setSelectedDateStr(todayStr);
   };
 
-  // "Tinggal pencet nomer" -> Langsung buka form tulis judul, notes & pilih waktu
+  // "Tinggal pencet nomer" -> Langsung buka form tulis judul, notes & pilih target
   const handleDateCellClick = (isoDate: string) => {
     setSelectedDateStr(isoDate);
     setModalDateStr(isoDate);
@@ -354,7 +455,12 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
     setIsPreviewNotes(false);
     setFormJam("Pukul 09:00 WIB");
     setFormKategori("tugas");
-    setFormLokasi("Ruang 8-A");
+    setFormLokasi("Ruang Kelas");
+    setFormTargetType("all");
+    setFormTargetClassIds([]);
+    setFormTargetStudentIds([]);
+    setManualStudentIdInput("");
+    setStudentSearchQuery("");
     setIsModalOpen(true);
   };
 
@@ -368,8 +474,17 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
     setFormDeskripsi(agenda.deskripsi || "");
     setIsPreviewNotes(false);
     setFormJam(agenda.jam);
-    setFormKategori(agenda.kategori);
+    setFormKategori(
+      agenda.kategori === "kbm" || agenda.kategori === "tugas" || agenda.kategori === "ujian"
+        ? agenda.kategori
+        : "tugas"
+    );
     setFormLokasi(agenda.lokasi);
+    setFormTargetType(agenda.target_type || "all");
+    setFormTargetClassIds(agenda.target_class_ids || []);
+    setFormTargetStudentIds(agenda.target_student_ids || []);
+    setManualStudentIdInput("");
+    setStudentSearchQuery("");
     setIsModalOpen(true);
   };
 
@@ -380,14 +495,49 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
     showToast("Jadwal berhasil dihapus.", "info");
 
     try {
-      await fetch(`/api/guru/agenda?id=${id}`, { method: "DELETE" });
+      await fetch(`/api/guru/agenda?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      localStorage.setItem(
+        "thinksy_realtime_calendar_event",
+        JSON.stringify({ action: "delete", deletedId: id, timestamp: Date.now() })
+      );
     } catch {}
   };
 
-  // Simpan Jadwal & Kirim Notifikasi Real-time ke Siswa
+  const toggleClassTarget = (classId: string) => {
+    setFormTargetClassIds((prev) =>
+      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
+    );
+  };
+
+  const toggleStudentTarget = (studentId: string) => {
+    setFormTargetStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
+    );
+  };
+
+  const handleAddManualStudentId = () => {
+    const clean = manualStudentIdInput.trim();
+    if (!clean) return;
+    if (!formTargetStudentIds.includes(clean)) {
+      setFormTargetStudentIds((prev) => [...prev, clean]);
+    }
+    setManualStudentIdInput("");
+  };
+
+  // Simpan Jadwal & Kirim Notifikasi Real-time ke Target Siswa
   const handleSaveAgenda = async () => {
     if (!formJudul.trim()) {
       showToast("Tuliskan judul jadwal terlebih dahulu.", "info");
+      return;
+    }
+
+    if (formTargetType === "class" && formTargetClassIds.length === 0) {
+      showToast("Pilih minimal satu kelas target untuk agenda ini.", "info");
+      return;
+    }
+
+    if (formTargetType === "student" && formTargetStudentIds.length === 0) {
+      showToast("Pilih atau masukkan minimal satu ID siswa target.", "info");
       return;
     }
 
@@ -396,37 +546,71 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
     const isNew = !editingAgendaId;
     const agendaId = editingAgendaId || `acad-${Date.now()}`;
 
-    const deskripsiFinal =
-      formDeskripsi.trim() || `Jadwal kegiatan akademik Matematika Kelas 8: ${formJudul.trim()}.`;
+    const selectedClassNames = formTargetClassIds.map(
+      (cid) => availableClasses.find((c) => c.id === cid)?.name || cid
+    );
+    const selectedStudentNames = formTargetStudentIds.map(
+      (sid) => availableStudents.find((s) => s.id === sid)?.nama_lengkap || sid
+    );
 
-    const newOrUpdatedItem: AcademicAgendaItem = {
+    const deskripsiFinal =
+      formDeskripsi.trim() || `Jadwal kegiatan akademik: ${formJudul.trim()}.`;
+
+    let savedItem: AcademicAgendaItem = {
       id: agendaId,
       judul: formJudul.trim(),
       deskripsi: deskripsiFinal,
       kategori: formKategori,
       tanggal: modalDateStr,
       jam: formJam.trim() || "07:30 - 09:00 WIB",
-      lokasi: formLokasi.trim() || "Ruang 8-A",
+      lokasi: formLokasi.trim() || "Ruang Kelas",
+      target_type: formTargetType,
+      target_class_ids: formTargetType === "class" ? formTargetClassIds : [],
+      target_class_names: formTargetType === "class" ? selectedClassNames : [],
+      target_student_ids: formTargetType === "student" ? formTargetStudentIds : [],
+      target_student_names: formTargetType === "student" ? selectedStudentNames : [],
       siswaCount: 32,
     };
 
     try {
       // 1. API Database Call
       try {
-        await fetch("/api/guru/agenda", {
+        const res = await fetch("/api/guru/agenda", {
           method: isNew ? "POST" : "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            id: newOrUpdatedItem.id,
-            judul: newOrUpdatedItem.judul,
-            deskripsi: newOrUpdatedItem.deskripsi,
-            kategori: newOrUpdatedItem.kategori,
-            tanggal: newOrUpdatedItem.tanggal,
-            jam_mulai: newOrUpdatedItem.jam,
-            lokasi: newOrUpdatedItem.lokasi,
+            id: savedItem.id,
+            judul: savedItem.judul,
+            deskripsi: savedItem.deskripsi,
+            kategori: savedItem.kategori,
+            tanggal: savedItem.tanggal,
+            jam_mulai: savedItem.jam,
+            jam: savedItem.jam,
+            lokasi: savedItem.lokasi,
+            target_type: savedItem.target_type,
+            target_class_ids: savedItem.target_class_ids,
+            target_class_names: savedItem.target_class_names,
+            target_student_ids: savedItem.target_student_ids,
+            target_student_names: savedItem.target_student_names,
           }),
         });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.agenda?.id) {
+            savedItem = {
+              ...savedItem,
+              id: data.agenda.id,
+              target_type: data.agenda.target_type || savedItem.target_type,
+              target_class_ids: data.agenda.target_class_ids || savedItem.target_class_ids,
+              target_class_names: data.agenda.target_class_names || savedItem.target_class_names,
+              target_student_ids: data.agenda.target_student_ids || savedItem.target_student_ids,
+              target_student_names: data.agenda.target_student_names || savedItem.target_student_names,
+            };
+          }
+        }
       } catch {}
+
+      const newOrUpdatedItem = savedItem;
 
       // 2. Real-time Broadcast ke Dashboard Seluruh Siswa
       const notifMessage = `Guru ${isNew ? "menambahkan jadwal baru" : "memperbarui jadwal"}: "${
@@ -521,7 +705,7 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
         isCurrentMonth: true,
         isoDate,
         agendas: dayAgendas,
-        isToday: isoDate === "2026-10-19",
+        isToday: isoDate === todayStr,
       });
     }
 
@@ -608,7 +792,7 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
 
           <button
             type="button"
-            onClick={() => handleDateCellClick(selectedDateStr || "2026-10-19")}
+            onClick={() => handleDateCellClick(selectedDateStr || todayStr)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B57D0] hover:bg-[#0842a0] text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -842,9 +1026,27 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
                     <span className="font-bold text-slate-900 text-sm group-hover:text-blue-600 transition block">
                       {item.judul}
                     </span>
-                    <span className="text-xs text-slate-500 font-medium block">
-                      {item.jam} • {item.lokasi}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 font-medium">
+                      <span>{item.jam} • {item.lokasi}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          item.target_type === "student"
+                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                            : item.target_type === "class"
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : "bg-slate-100 text-slate-600 border-slate-200"
+                        }`}
+                      >
+                        {item.target_type === "student"
+                          ? `Khusus ${(item.target_student_ids || []).length} Siswa`
+                          : item.target_type === "class"
+                          ? `Kelas: ${(item.target_class_names?.length
+                              ? item.target_class_names
+                              : item.target_class_ids || []
+                            ).join(", ")}`
+                          : "Semua Siswa"}
+                      </span>
+                    </div>
                     {item.deskripsi && (
                       <div className="mt-1.5 p-2.5 rounded-xl bg-white/90 border border-slate-200/80 text-xs">
                         <FormattedNotesView content={item.deskripsi} />
@@ -972,7 +1174,7 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
                   <div className="sm:col-span-5 grid grid-cols-3 gap-1">
                     <button
                       type="button"
-                      onClick={() => setModalDateStr("2026-10-19")}
+                      onClick={() => setModalDateStr(todayStr)}
                       className="px-2 py-2 text-[10px] font-bold rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 transition text-center cursor-pointer"
                       title="Atur ke Hari Ini"
                     >
@@ -1191,38 +1393,218 @@ export default function GuruClassroomCalendarView({}: GuruClassroomCalendarViewP
                 />
               </div>
 
-              {/* 5. Kategori */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  5. Kategori
+              {/* 5. Lokasi & Kategori */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-5">
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    5. Lokasi / Ruang
+                  </label>
+                  <input
+                    type="text"
+                    value={formLokasi}
+                    onChange={(e) => setFormLokasi(e.target.value)}
+                    placeholder="Ruang Kelas / Lab CBT"
+                    className="w-full text-xs sm:text-sm p-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+                  />
+                </div>
+                <div className="sm:col-span-7">
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Kategori Acara
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: "tugas", label: "Tugas", style: "text-amber-700 bg-amber-50 border-amber-300" },
+                      { id: "kbm", label: "Tatap Muka", style: "text-blue-700 bg-blue-50 border-blue-300" },
+                      { id: "ujian", label: "Ujian / Kuis", style: "text-purple-700 bg-purple-50 border-purple-300" },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setFormKategori(cat.id as any)}
+                        className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition border cursor-pointer text-center ${
+                          formKategori === cat.id
+                            ? `${cat.style} ring-2 ring-blue-500/20 shadow-2xs font-extrabold`
+                            : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 6. Target Penerima Event (Semua Siswa / Kelas Tertentu / Siswa Tertentu) */}
+              <div className="space-y-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90">
+                <label className="block text-xs font-bold text-slate-800">
+                  6. Target Penerima Event <span className="text-rose-500">*</span>
                 </label>
+
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: "tugas", label: "⏰ Tugas", style: "text-amber-700 bg-amber-50 border-amber-300" },
-                    { id: "kbm", label: "📘 Tatap Muka", style: "text-blue-700 bg-blue-50 border-blue-300" },
-                    { id: "ujian", label: "🏆 Ujian / Kuis", style: "text-purple-700 bg-purple-50 border-purple-300" },
-                  ].map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setFormKategori(cat.id as any)}
-                      className={`py-2 px-2 rounded-xl text-xs font-bold transition border cursor-pointer text-center ${
-                        formKategori === cat.id
-                          ? `${cat.style} ring-2 ring-blue-500/20 shadow-2xs font-extrabold`
-                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
+                    { id: "all", label: "Semua Siswa", icon: Users },
+                    { id: "class", label: "Kelas Tertentu", icon: Layers },
+                    { id: "student", label: "ID Siswa Khusus", icon: UserCheck },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const active = formTargetType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFormTargetType(opt.id as any)}
+                        className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                          active
+                            ? "bg-[#0B57D0] text-white border-[#0B57D0] shadow-xs"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {/* Selector Kelas Tertentu */}
+                {formTargetType === "class" && (
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] text-slate-600 font-medium">
+                      Pilih kelas yang akan melihat event ini ({formTargetClassIds.length} dipilih):
+                    </div>
+                    {availableClasses.length === 0 ? (
+                      <p className="text-xs text-amber-700 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                        Belum ada kelas aktif yang terdaftar.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                        {availableClasses.map((cls) => {
+                          const selected = formTargetClassIds.includes(cls.id);
+                          return (
+                            <button
+                              key={cls.id}
+                              type="button"
+                              onClick={() => toggleClassTarget(cls.id)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                                selected
+                                  ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
+                                  : "bg-white text-slate-700 border-slate-300 hover:border-blue-400"
+                              }`}
+                            >
+                              {selected && <Check className="w-3 h-3" />}
+                              <span>{cls.name}</span>
+                              {cls.code && (
+                                <span className={`font-mono text-[10px] ${selected ? "text-blue-100" : "text-slate-400"}`}>
+                                  ({cls.code})
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Selector ID Siswa Khusus */}
+                {formTargetType === "student" && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={manualStudentIdInput}
+                        onChange={(e) => setManualStudentIdInput(e.target.value)}
+                        placeholder="Masukkan / tempel ID Siswa (UUID)..."
+                        className="flex-1 text-xs p-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddManualStudentId}
+                        disabled={!manualStudentIdInput.trim()}
+                        className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer transition shrink-0"
+                      >
+                        + Tambah ID
+                      </button>
+                    </div>
+
+                    {formTargetStudentIds.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {formTargetStudentIds.map((sid) => {
+                          const st = availableStudents.find((s) => s.id === sid);
+                          return (
+                            <span
+                              key={sid}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200 text-[11px] font-bold"
+                            >
+                              <span>{st ? `${st.nama_lengkap}` : sid}</span>
+                              <button
+                                type="button"
+                                onClick={() => toggleStudentTarget(sid)}
+                                className="hover:text-rose-600 cursor-pointer"
+                                title="Hapus target"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {availableStudents.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={studentSearchQuery}
+                            onChange={(e) => setStudentSearchQuery(e.target.value)}
+                            placeholder="Cari nama atau ID siswa..."
+                            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                          {availableStudents
+                            .filter((s) => {
+                              const q = studentSearchQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                s.nama_lengkap.toLowerCase().includes(q) ||
+                                s.id.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((s) => {
+                              const picked = formTargetStudentIds.includes(s.id);
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  onClick={() => toggleStudentTarget(s.id)}
+                                  className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                                    picked
+                                      ? "bg-purple-50 border-purple-400 text-purple-950 font-bold"
+                                      : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <span className="truncate">{s.nama_lengkap}</span>
+                                  <span className="text-[10px] font-mono text-slate-400 shrink-0 truncate max-w-[140px]">
+                                    {s.id}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Real-time Notice */}
               <div className="p-3 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-start gap-2.5">
                 <Bell className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <p className="text-[11px] text-blue-900 font-medium leading-relaxed">
-                  Saat disimpan, jadwal dan catatan notes ini langsung <strong>muncul di kalender siswa</strong> dan mengirimkan notifikasi <em>real-time</em> ke dashboard mereka.
+                  Jadwal akan muncul di kalender siswa <strong>sesuai target yang dipilih</strong> dan bersifat <em>read-only</em> bagi siswa.
                 </p>
               </div>
             </div>

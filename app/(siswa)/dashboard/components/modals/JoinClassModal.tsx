@@ -49,52 +49,21 @@ export default function JoinClassModal({
         return;
       }
 
-      // Jika server mengembalikan error (misal kelas sudah di-unenroll atau dihapus)
-      if (!res.ok || data.error) {
-        setIsLoading(false);
-        setErrorMessage(data.error || "Token kelas tidak valid atau kelas tidak aktif.");
-        return;
-      }
+      // Jika server mengembalikan error (misal kode tidak ditemukan, di-unenroll, atau dihapus)
+      setIsLoading(false);
+      setErrorMessage(
+        data?.error ||
+          "Kode kelas tidak ditemukan atau sudah tidak aktif. Minta kode kelas yang valid kepada guru Anda."
+      );
+      return;
     } catch (netErr) {
       console.warn("[JOIN CLASS NETWORK ERROR]", netErr);
-    }
-
-    // Cek shared localStorage jika token didaftarkan oleh guru di browser yang sama
-    let registeredClass: any = null;
-    try {
-      const storedTokens = JSON.parse(
-        localStorage.getItem("thinksy_registered_class_codes") || "{}"
+      setIsLoading(false);
+      setErrorMessage(
+        "Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba lagi."
       );
-      const clean = token.toLowerCase();
-      if (storedTokens[clean]) {
-        registeredClass = storedTokens[clean];
-      }
-    } catch {}
-
-    const cleanLower = token.toLowerCase();
-    const isIpa = cleanLower.startsWith("ipa") || cleanLower.includes("ipa");
-    const isCoding = cleanLower.startsWith("cdn") || cleanLower.includes("coding") || cleanLower.includes("informatika");
-
-    const fallbackClass = registeredClass || {
-      id: isIpa ? "ipa-8" : isCoding ? "class-coding-9753" : "mat-8",
-      nama_kelas: isIpa ? "IPA (Ilmu Pengetahuan Alam)" : isCoding ? "Coding" : "Matematika (Kelas 8)",
-      nama_guru: "Ibu Siti Rahmawati, M.Pd.",
-      mata_pelajaran: isIpa ? "IPA" : isCoding ? "Coding" : "Matematika",
-      ruang: isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A",
-      kode_kelas: token || (isIpa ? "ipa8xpk" : isCoding ? "cdn8cuv" : "mtk8xpk"),
-      banner_color: isIpa ? "#0F9D58" : isCoding ? "#2563EB" : "#1967D2",
-      banner_pattern: isIpa ? "science" : isCoding ? "tech" : "matematika",
-      bgGradient: isIpa
-        ? "from-emerald-600 via-teal-600 to-slate-950"
-        : isCoding
-        ? "from-blue-600 via-indigo-600 to-slate-950"
-        : "from-blue-700 via-indigo-700 to-slate-900",
-    };
-
-    setIsLoading(false);
-    setClassCode("");
-    onJoinSuccess(fallbackClass);
-    onClose();
+      return;
+    }
   };
 
   return (
@@ -127,10 +96,10 @@ export default function JoinClassModal({
         <div className="p-5 sm:p-6 rounded-2xl bg-[#E1E7EF] border border-[#D5DDE7] space-y-3">
           <div>
             <h3 className="text-sm font-semibold text-[#1F1F1F]">
-              Class code
+              Kode Kelas
             </h3>
             <p className="text-xs text-slate-600 pt-0.5 leading-relaxed">
-              Ask your teacher for the class code, then enter it here.
+              Mintalah kode kelas kepada guru pengampu Anda, lalu masukkan di sini.
             </p>
           </div>
 
@@ -143,46 +112,9 @@ export default function JoinClassModal({
                 setClassCode(e.target.value);
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder="Class code"
+              placeholder="Masukkan kode kelas"
               className="w-full sm:w-64 px-3.5 py-3 rounded-lg border border-[#747775] bg-white text-sm font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-[#0B57D0] focus:ring-1 focus:ring-[#0B57D0] transition"
             />
-
-            {/* Quick helper pills */}
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
-              <span>Contoh kode:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setClassCode("mtk8xpk");
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="font-mono font-semibold text-[#0B57D0] hover:underline cursor-pointer"
-              >
-                mtk8xpk
-              </button>
-              <span>•</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setClassCode("ipa8xpk");
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="font-mono font-semibold text-emerald-600 hover:underline cursor-pointer"
-              >
-                ipa8xpk
-              </button>
-              <span>•</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setClassCode("12345");
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="font-mono font-semibold text-[#0B57D0] hover:underline cursor-pointer"
-              >
-                12345
-              </button>
-            </div>
 
             {errorMessage && (
               <p className="text-xs text-rose-600 font-medium pt-1">
@@ -192,30 +124,16 @@ export default function JoinClassModal({
           </form>
         </div>
 
-        {/* Section 2: Instructions (Matches screenshot) */}
+        {/* Section 2: Instructions */}
         <div className="space-y-3 px-1 text-xs text-slate-700">
           <h4 className="font-semibold text-[#1F1F1F]">
-            To sign in with a class code
+            Untuk bergabung menggunakan kode kelas
           </h4>
 
           <ul className="list-disc pl-5 space-y-2 text-slate-600 leading-relaxed">
-            <li>Use an authorized account</li>
-            <li>Use a class code with 5-8 letters or numbers, and no spaces or symbols</li>
+            <li>Gunakan akun siswa yang sudah terdaftar dan aktif</li>
+            <li>Masukkan kode kelas valid (5-8 huruf atau angka) dari guru tanpa spasi atau simbol</li>
           </ul>
-
-          <p className="pt-1.5 text-slate-600 leading-relaxed">
-            If you have trouble joining the class, go to the{" "}
-            <a
-              href="#help"
-              onClick={(e) => {
-                e.preventDefault();
-                setClassCode("mtk8xpk");
-              }}
-              className="text-[#0B57D0] hover:underline cursor-pointer"
-            >
-              Help Center article
-            </a>
-          </p>
         </div>
 
         {/* Action Buttons: Cancel & Join (Matches screenshot bottom right) */}

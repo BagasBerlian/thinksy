@@ -564,3 +564,29 @@ export function findSharedClassByToken(token: string): SharedClassRecord | null 
   return null;
 }
 
+/**
+ * Pencarian STRICT hanya berdasarkan kode kelas persis (subjectCode / kode_kelas)
+ * untuk kelas aktif yang belum dihapus atau diarsipkan oleh guru.
+ * Tidak melakukan alias otomatis maupun auto-create kelas baru.
+ */
+export function findSharedClassByCodeExact(
+  code: string
+): SharedClassRecord | null {
+  if (!code) return null;
+  const clean = code.toLowerCase().trim();
+  if (!clean) return null;
+  if (isClassDeleted(clean) || isClassArchived(clean)) return null;
+
+  const list = getAllSharedClasses();
+  const exact = list.find((c) => {
+    const subCode = (c.subjectCode || "").toLowerCase().trim();
+    const kode = (c.kode_kelas || "").toLowerCase().trim();
+    return subCode === clean || kode === clean;
+  });
+
+  if (!exact) return null;
+  if (isClassDeleted(exact.id) || isClassArchived(exact.id)) return null;
+
+  return exact;
+}
+

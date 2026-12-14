@@ -120,22 +120,16 @@ export default function StudentDashboardClient({
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isJoinClassModalOpen, setIsJoinClassModalOpen] = useState(false);
-  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved =
-          localStorage.getItem("thinksy_permanent_classes") ||
-          localStorage.getItem("thinksy_joined_classes");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return deduplicateClasses([...parsed, ...(classesData || [])]);
-          }
-        }
-      } catch {}
-    }
-    return deduplicateClasses(classesData || []);
-  });
+  const joinedClassesStorageKey = userProfile?.id
+    ? `thinksy_joined_classes_${userProfile.id}`
+    : null;
+  const pendingUnenrollStorageKey = userProfile?.id
+    ? `thinksy_pending_unenroll_classes_${userProfile.id}`
+    : null;
+
+  const [enrolledClasses, setEnrolledClasses] = useState<any[]>(() =>
+    deduplicateClasses(classesData || [])
+  );
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
@@ -156,8 +150,9 @@ export default function StudentDashboardClient({
 
       const dedupedNext = deduplicateClasses(next);
       try {
-        localStorage.setItem("thinksy_joined_classes", JSON.stringify(dedupedNext));
-        localStorage.setItem("thinksy_permanent_classes", JSON.stringify(dedupedNext));
+        if (joinedClassesStorageKey) {
+          localStorage.setItem(joinedClassesStorageKey, JSON.stringify(dedupedNext));
+        }
       } catch {}
 
       return dedupedNext;
@@ -172,43 +167,48 @@ export default function StudentDashboardClient({
       }
       return prevSubj;
     });
-  }, []);
+  }, [joinedClassesStorageKey]);
 
-  // Sync joined classes from localStorage on mount & dengarkan event kelas baru / kelas dihapus
+  // Sync joined classes per-user dari server & dengarkan event kelas baru / kelas dihapus
   useEffect(() => {
-    // 1. Inisialisasi awal dari localStorage dengan deduplikasi ketat
+    // 1. Bersihkan key lama yang tidak scoped per-user agar tidak bocor antar akun di browser yang sama
     try {
-      const saved =
-        localStorage.getItem("thinksy_permanent_classes") ||
-        localStorage.getItem("thinksy_joined_classes");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setEnrolledClasses((prev) => {
-            const merged = deduplicateClasses([...parsed, ...prev]);
-            try {
-              localStorage.setItem("thinksy_joined_classes", JSON.stringify(merged));
-              localStorage.setItem("thinksy_permanent_classes", JSON.stringify(merged));
-            } catch {}
-            return merged;
-          });
-        }
+      localStorage.removeItem("thinksy_permanent_classes");
+      localStorage.removeItem("thinksy_joined_classes");
+      if (joinedClassesStorageKey) {
+        localStorage.setItem(
+          joinedClassesStorageKey,
+          JSON.stringify(deduplicateClasses(classesData || []))
+        );
       }
     } catch {}
 
-    // 2. Sinkronisasi dengan server: hapus kelas yang sudah di-blacklist/dihapus atau diarsipkan/di-unenroll guru
+    // 2. Sinkronisasi dengan server: ambil daftar kelas resmi milik user ini & filter yang dihapus/diarsipkan/unenroll
     async function syncClassesWithServer() {
       try {
-        const res = await fetch("/api/classroom/classes");
-        if (res.ok) {
-          const data = await res.json();
+        const [enrolledRes, classesRes] = await Promise.all([
+          fetch("/api/siswa/gabung-kelas"),
+          fetch("/api/classroom/classes"),
+        ]);
+
+        let serverUserClasses: any[] | null = null;
+        if (enrolledRes.ok) {
+          const enrolledJson = await enrolledRes.json();
+          if (Array.isArray(enrolledJson.classes)) {
+            serverUserClasses = enrolledJson.classes;
+          }
+        }
+
+        if (classesRes.ok) {
+          const data = await classesRes.json();
           const deletedIds: string[] = (data.deletedClassIds || []).map((d: string) => d.toLowerCase().trim());
           const archivedIds: string[] = (data.archivedClassIds || []).map((a: string) => a.toLowerCase().trim());
           const inactiveIds = new Set([...deletedIds, ...archivedIds]);
 
           setEnrolledClasses((prev) => {
+            const baseList = serverUserClasses !== null ? serverUserClasses : prev;
             // HANYA filter kelas jika ID unik atau Kode Token kelas cocok persis dengan yang diarsipkan/dihapus
-            const activePrev = prev.filter((c: any) => {
+            const activePrev = baseList.filter((c: any) => {
               const cId = (c.id || "").toLowerCase().trim();
               const cCode = (c.kode_kelas || c.subjectCode || "").toLowerCase().trim();
               if (cId && inactiveIds.has(cId)) return false;
@@ -241,28 +241,45 @@ export default function StudentDashboardClient({
 
             const cleaned = deduplicateClasses(activePrev);
             try {
-              localStorage.setItem("thinksy_joined_classes", JSON.stringify(cleaned));
-              localStorage.setItem("thinksy_permanent_classes", JSON.stringify(cleaned));
+              if (joinedClassesStorageKey) {
+                localStorage.setItem(joinedClassesStorageKey, JSON.stringify(cleaned));
+              }
             } catch {}
             return cleaned;
           });
+        } else if (serverUserClasses !== null) {
+          const cleaned = deduplicateClasses(serverUserClasses);
+          setEnrolledClasses(cleaned);
+          try {
+            if (joinedClassesStorageKey) {
+              localStorage.setItem(joinedClassesStorageKey, JSON.stringify(cleaned));
+            }
+          } catch {}
         }
 
         // Cek apakah ada permohonan leave/unenroll kelas KHUSUS untuk siswa ini yang sudah disetujui guru
-        const currentStudentId = userProfile?.id || "student-1";
-        const currentStudentName = (userProfile?.nama_lengkap || profileState?.nama_lengkap || studentName || "").toLowerCase().trim();
+        const currentStudentId = userProfile?.id || "";
         const unres = await fetch("/api/classroom/unenroll-request");
-        if (unres.ok) {
+        if (unres.ok && currentStudentId) {
           const unData = await unres.json();
           if (unData.requests && Array.isArray(unData.requests)) {
             const myApprovedReqs = unData.requests.filter(
               (r: any) =>
-                r.status === "approved" &&
-                (r.studentId === currentStudentId ||
-                  (r.studentName && r.studentName.toLowerCase().trim() === currentStudentName))
+                r.status === "approved" && r.studentId === currentStudentId
             );
             for (const req of myApprovedReqs) {
-              if (req.classId) removeClassById(req.classId);
+              if (req.classId) {
+                setEnrolledClasses((prev) =>
+                  prev.filter((c: any) => {
+                    const cId = (c.id || "").toLowerCase().trim();
+                    const rId = String(req.classId).toLowerCase().trim();
+                    const joinedMs = c.joinedAt ? new Date(c.joinedAt).getTime() : 0;
+                    const procMs = new Date(req.processedAt || req.requestedAt || 0).getTime();
+                    if (cId === rId && procMs >= joinedMs) return false;
+                    return true;
+                  })
+                );
+              }
             }
           }
         }
@@ -279,8 +296,9 @@ export default function StudentDashboardClient({
         setEnrolledClasses((prev) => {
           const merged = deduplicateClasses([newCls, ...prev]);
           try {
-            localStorage.setItem("thinksy_joined_classes", JSON.stringify(merged));
-            localStorage.setItem("thinksy_permanent_classes", JSON.stringify(merged));
+            if (joinedClassesStorageKey) {
+              localStorage.setItem(joinedClassesStorageKey, JSON.stringify(merged));
+            }
           } catch {}
           return merged;
         });
@@ -333,9 +351,11 @@ export default function StudentDashboardClient({
         removeClassById(classId);
 
         try {
-          const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
-          const nextPending = pending.filter((id: string) => id !== classId);
-          localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(nextPending));
+          if (pendingUnenrollStorageKey) {
+            const pending = JSON.parse(localStorage.getItem(pendingUnenrollStorageKey) || "[]");
+            const nextPending = pending.filter((id: string) => id !== classId);
+            localStorage.setItem(pendingUnenrollStorageKey, JSON.stringify(nextPending));
+          }
         } catch {}
 
         const isEn = getStoredLanguage() === "en";
@@ -356,9 +376,11 @@ export default function StudentDashboardClient({
       const className = e.detail?.className || "Kelas";
       if (classId) {
         try {
-          const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
-          const nextPending = pending.filter((id: string) => id !== classId);
-          localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(nextPending));
+          if (pendingUnenrollStorageKey) {
+            const pending = JSON.parse(localStorage.getItem(pendingUnenrollStorageKey) || "[]");
+            const nextPending = pending.filter((id: string) => id !== classId);
+            localStorage.setItem(pendingUnenrollStorageKey, JSON.stringify(nextPending));
+          }
         } catch {}
 
         const isEn = getStoredLanguage() === "en";
@@ -413,7 +435,7 @@ export default function StudentDashboardClient({
       window.removeEventListener("thinksy_unenroll_rejected", handleUnenrollRejected);
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, []);
+  }, [joinedClassesStorageKey, pendingUnenrollStorageKey, userProfile?.id, removeClassById]);
 
   // UAT Mock Time State (persisted & synced with localStorage after mount to prevent hydration mismatch)
   const [mockTime, setMockTime] = useState<string | null>(null);
@@ -833,53 +855,141 @@ export default function StudentDashboardClient({
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [agendasState, setAgendasState] = useState<AgendaAkademikItem[]>(agendasData || []);
 
+  // Helper check visibility of real-time calendar event for this student
+  const isCalendarEventVisibleToMe = useCallback(
+    (agenda: any) => {
+      const targetType = agenda?.target_type || "all";
+      if (targetType === "all") return true;
+
+      if (targetType === "student") {
+        const myId = (userProfile?.id || "").toLowerCase().trim();
+        if (!myId) return false;
+        const targets: string[] = Array.isArray(agenda?.target_student_ids)
+          ? agenda.target_student_ids.map((s: any) => String(s).toLowerCase().trim())
+          : [];
+        return targets.includes(myId);
+      }
+
+      if (targetType === "class") {
+        if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) return false;
+        const targets: string[] = Array.isArray(agenda?.target_class_ids)
+          ? agenda.target_class_ids.map((c: any) => String(c).toLowerCase().trim())
+          : [];
+        if (targets.length === 0) return false;
+
+        const studentTokens = new Set<string>();
+        enrolledClasses.forEach((cls: any) => {
+          [
+            cls.id,
+            cls.kode_kelas,
+            cls.subjectCode,
+            cls.mata_pelajaran,
+            cls.mapel,
+            cls.nama_kelas,
+            cls.name,
+          ]
+            .filter(Boolean)
+            .forEach((v: any) => studentTokens.add(String(v).toLowerCase().trim()));
+        });
+        return targets.some((t) => studentTokens.has(t));
+      }
+
+      return true;
+    },
+    [userProfile?.id, enrolledClasses]
+  );
+
+  // Fetch authoritative server-filtered agendas whenever enrolledClasses changes
+  useEffect(() => {
+    let active = true;
+    async function refreshStudentAgendas() {
+      try {
+        const res = await fetch("/api/siswa/agenda");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && Array.isArray(data.agendas)) {
+          setAgendasState(data.agendas);
+        }
+      } catch {}
+    }
+    refreshStudentAgendas();
+    return () => {
+      active = false;
+    };
+  }, [enrolledClasses]);
+
   // Cross-tab real-time sync for academic calendar updates from Guru
   useEffect(() => {
     const handleStorageEvent = (e: StorageEvent) => {
       if (e.key === "thinksy_realtime_calendar_event" && e.newValue) {
         try {
           const payload = JSON.parse(e.newValue);
-          const notifMsg =
-            payload.message ||
-            `Guru memperbarui tanggal "${payload.judul || "Jadwal"}": ${payload.tanggalFormatted || payload.tanggal || "Tanggal baru"}.`;
-          setToastNotification({
-            show: true,
-            title: "Jadwal Akademik Diperbarui 📅",
-            message: notifMsg,
-            time: "Baru saja",
-            type: "info",
-          });
-          setNotifications((prev) => [
-            {
-              id: `acad-storage-${Date.now()}`,
-              title: "Jadwal Akademik Diperbarui 📅",
-              desc: notifMsg,
-              time: "Baru saja",
-              type: "info",
-              dibaca: false,
-              link_url: "/dashboard?tab=calendar",
-            },
-            ...prev,
-          ]);
+          if (payload.action === "delete" && payload.deletedId) {
+            setAgendasState((prev) =>
+              prev.filter((a) => String(a.id) !== String(payload.deletedId))
+            );
+            return;
+          }
+
           if (payload.agenda) {
+            const item = payload.agenda;
+            const visible = isCalendarEventVisibleToMe(item);
+
+            if (!visible) {
+              // Pastikan jika target diubah keluar dari siswa ini, agenda langsung hilang
+              setAgendasState((prev) =>
+                prev.filter((a) => String(a.id) !== String(item.id))
+              );
+              return;
+            }
+
+            const mappedItem: AgendaAkademikItem = {
+              id: item.id,
+              judul: item.judul,
+              deskripsi: item.deskripsi,
+              kategori: (item.kategori || "agenda") as AgendaAkademikItem["kategori"],
+              tanggal: item.tanggal,
+              jam_mulai: item.jam_mulai || item.jam?.split("-")[0]?.trim() || "07:30:00",
+              jam_selesai: item.jam_selesai || item.jam?.split("-")[1]?.trim() || "09:00:00",
+              jam: item.jam || item.jam_mulai || null,
+              lokasi: item.lokasi,
+              target_type: item.target_type || "all",
+              target_class_ids: item.target_class_ids || [],
+              target_class_names: item.target_class_names || [],
+              target_student_ids: item.target_student_ids || [],
+              target_student_names: item.target_student_names || [],
+            };
+
             setAgendasState((prev) => {
-              const item = payload.agenda;
               const exists = prev.some((a) => a.id === item.id);
-              const mappedItem: AgendaAkademikItem = {
-                id: item.id,
-                judul: item.judul,
-                deskripsi: item.deskripsi,
-                kategori: (item.kategori === "kbm" ? "agenda" : item.kategori) as any,
-                tanggal: item.tanggal,
-                jam_mulai: item.jam?.split("-")[0]?.trim() || "07:30:00",
-                jam_selesai: item.jam?.split("-")[1]?.trim() || "09:00:00",
-                lokasi: item.lokasi,
-              };
               if (exists) {
                 return prev.map((a) => (a.id === item.id ? mappedItem : a));
               }
               return [mappedItem, ...prev];
             });
+
+            const notifMsg =
+              payload.message ||
+              `Guru memperbarui tanggal "${payload.judul || "Jadwal"}": ${payload.tanggalFormatted || payload.tanggal || "Tanggal baru"}.`;
+            setToastNotification({
+              show: true,
+              title: "Jadwal Akademik Diperbarui 📅",
+              message: notifMsg,
+              time: "Baru saja",
+              type: "info",
+            });
+            setNotifications((prev) => [
+              {
+                id: `acad-storage-${Date.now()}`,
+                title: "Jadwal Akademik Diperbarui 📅",
+                desc: notifMsg,
+                time: "Baru saja",
+                type: "info",
+                dibaca: false,
+                link_url: "/dashboard?tab=calendar",
+              },
+              ...prev,
+            ]);
           }
         } catch {}
       } else if (e.key === "thinksy_student_reminder_event" && e.newValue) {
@@ -1443,8 +1553,9 @@ export default function StudentDashboardClient({
     setEnrolledClasses((prev) => {
       const next = deduplicateClasses([formattedClass, ...prev]);
       try {
-        localStorage.setItem("thinksy_joined_classes", JSON.stringify(next));
-        localStorage.setItem("thinksy_permanent_classes", JSON.stringify(next));
+        if (joinedClassesStorageKey) {
+          localStorage.setItem(joinedClassesStorageKey, JSON.stringify(next));
+        }
       } catch {}
       return next;
     });
@@ -1496,27 +1607,34 @@ export default function StudentDashboardClient({
   };
 
   const handleLeaveClass = async (classId: string, className: string) => {
-    // 1. Simpan status pending di localStorage
+    // 1. Simpan status pending di localStorage scoped per user
     try {
-      const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
-      if (!pending.includes(classId)) {
-        pending.push(classId);
-        localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(pending));
+      if (pendingUnenrollStorageKey) {
+        const pending = JSON.parse(localStorage.getItem(pendingUnenrollStorageKey) || "[]");
+        if (!pending.includes(classId)) {
+          pending.push(classId);
+          localStorage.setItem(pendingUnenrollStorageKey, JSON.stringify(pending));
+        }
       }
     } catch {}
 
-    // 2. Kirim request ke backend unenroll API
+    // 2. Kirim request ke backend unenroll API & cabut keanggotaan siswa di server
     try {
-      await fetch("/api/classroom/unenroll-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: userProfile?.id || "student-1",
-          studentName: userProfile?.nama_lengkap || profileState.nama_lengkap || studentName || "Siswa Thinksy",
-          classId,
-          className,
+      await Promise.all([
+        fetch("/api/classroom/unenroll-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: userProfile?.id || "student-1",
+            studentName: userProfile?.nama_lengkap || profileState.nama_lengkap || studentName || "Siswa Thinksy",
+            classId,
+            className,
+          }),
         }),
-      });
+        fetch(`/api/siswa/gabung-kelas?classId=${encodeURIComponent(classId)}`, {
+          method: "DELETE",
+        }),
+      ]);
     } catch (err) {
       console.warn("Failed to send unenroll request:", err);
     }
@@ -1553,9 +1671,11 @@ export default function StudentDashboardClient({
 
   const handleCancelLeaveRequest = async (classId: string) => {
     try {
-      const pending = JSON.parse(localStorage.getItem("thinksy_pending_unenroll_classes") || "[]");
-      const nextPending = pending.filter((id: string) => id !== classId);
-      localStorage.setItem("thinksy_pending_unenroll_classes", JSON.stringify(nextPending));
+      if (pendingUnenrollStorageKey) {
+        const pending = JSON.parse(localStorage.getItem(pendingUnenrollStorageKey) || "[]");
+        const nextPending = pending.filter((id: string) => id !== classId);
+        localStorage.setItem(pendingUnenrollStorageKey, JSON.stringify(nextPending));
+      }
     } catch {}
 
     try {
@@ -2253,6 +2373,7 @@ export default function StudentDashboardClient({
               agendasData={agendasState}
               examsData={examsData}
               chapters={chapters}
+              enrolledClasses={enrolledClasses}
               studentId={(userProfile as any)?.id || userProfile?.email || "student"}
               studentName={studentName}
               onBackToHome={() => setClassroomView("home")}
@@ -2299,6 +2420,7 @@ export default function StudentDashboardClient({
               onOpenCalendar={() => setClassroomView("calendar")}
               onOpenTodo={() => setClassroomView("todo")}
               classesData={enrolledClasses}
+              onOpenJoinClass={() => setIsJoinClassModalOpen(true)}
               onOpenClass={(classId?: string, subjectName?: string) => {
                 handleOpenClassSubject(classId, subjectName);
               }}

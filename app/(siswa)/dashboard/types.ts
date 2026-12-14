@@ -29,11 +29,17 @@ export interface AgendaAkademikItem {
   id: string;
   judul: string;
   deskripsi?: string | null;
-  kategori: "ulangan" | "ujian" | "tugas" | "agenda" | "bab_coming_soon";
+  kategori: "ulangan" | "ujian" | "tugas" | "agenda" | "bab_coming_soon" | "kbm";
   tanggal: string; // YYYY-MM-DD
   jam_mulai?: string | null;
   jam_selesai?: string | null;
+  jam?: string | null;
   lokasi?: string | null;
+  target_type?: "all" | "class" | "student";
+  target_class_ids?: string[];
+  target_class_names?: string[];
+  target_student_ids?: string[];
+  target_student_names?: string[];
 }
 
 export interface CalendarDayItem {

@@ -1,11 +1,76 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
+import { getAllSharedClasses } from "@/lib/shared-classes";
+import { getStudentJoinedClasses } from "@/lib/student-enrollments";
+import {
+  deleteStoredAgenda,
+  isAgendaVisibleToStudent,
+  mergeDbAndStoredAgendas,
+  normalizeTargetType,
+  TargetedAgendaRecord,
+  upsertStoredAgenda,
+} from "@/lib/academic-agendas";
 
-export async function GET() {
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function sendTargetedAgendaNotifications(
+  supabase: ReturnType<typeof createAdminClient>,
+  agenda: TargetedAgendaRecord,
+  isNew: boolean
+) {
+  try {
+    const { data: students } = await supabase
+      .from("profil")
+      .select("id")
+      .eq("peran", "siswa");
+
+    if (!students || students.length === 0) return;
+
+    const targetStudents = students.filter((s) => {
+      if (agenda.target_type === "all") return true;
+      if (agenda.target_type === "student") {
+        return isAgendaVisibleToStudent(agenda, s.id, []);
+      }
+      if (agenda.target_type === "class") {
+        const joined = getStudentJoinedClasses(s.id);
+        return isAgendaVisibleToStudent(agenda, s.id, joined);
+      }
+      return false;
+    });
+
+    if (targetStudents.length === 0) return;
+
+    const title = isNew
+      ? "Agenda Akademik Baru 📅"
+      : "Jadwal Akademik Diperbarui 📅";
+    const actionText = isNew ? "menambahkan agenda baru" : "memperbarui agenda";
+    const timeLabel = agenda.jam || agenda.jam_mulai || "Waktu KBM";
+
+    const notifInserts = targetStudents.map((s) => ({
+      user_id: s.id,
+      judul: title,
+      pesan: `Guru ${actionText} "${agenda.judul}": ${agenda.tanggal} (${timeLabel}).`,
+      tipe: "info",
+      dibaca: false,
+      link_url: "/dashboard?tab=calendar",
+    }));
+
+    await supabase.from("notifikasi").insert(notifInserts);
+  } catch (notifErr) {
+    console.warn("[AGENDA NOTIF INSERT WARNING]", notifErr);
+  }
+}
+
+export async function GET(req: Request) {
   try {
     const auth = await requireApiAuth(STAFF_ROLES);
     if (auth.response) return auth.response;
+
+    const { searchParams } = new URL(req.url);
+    const includeTargets = searchParams.get("includeTargets") === "1";
 
     const supabase = createAdminClient();
     const { data, error } = await supabase
@@ -14,11 +79,48 @@ export async function GET() {
       .order("tanggal", { ascending: true });
 
     if (error) {
-      console.error("[GET_AGENDA_ERROR]", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.warn("[GET_AGENDA_DB_WARNING]", error.message);
     }
 
-    return NextResponse.json({ success: true, agendas: data || [] });
+    const agendas = mergeDbAndStoredAgendas(data || []);
+
+    if (!includeTargets) {
+      return NextResponse.json({ success: true, agendas });
+    }
+
+    // Sertakan daftar kelas aktif & daftar siswa riil dari DB untuk selector target guru
+    const sharedClasses = getAllSharedClasses().map((c) => ({
+      id: c.id,
+      name: c.nama_kelas || c.name,
+      mapel: c.mata_pelajaran || c.mapel,
+      code: c.kode_kelas || c.subjectCode,
+    }));
+
+    let studentsList: { id: string; nama_lengkap: string; nisn?: string | null }[] = [];
+    try {
+      const { data: dbStudents } = await supabase
+        .from("profil")
+        .select("id, nama_lengkap, nisn")
+        .eq("peran", "siswa")
+        .order("nama_lengkap", { ascending: true });
+
+      if (Array.isArray(dbStudents)) {
+        studentsList = dbStudents.map((s) => ({
+          id: s.id,
+          nama_lengkap: s.nama_lengkap || "Siswa",
+          nisn: s.nisn || null,
+        }));
+      }
+    } catch (stErr) {
+      console.warn("[GET_AGENDA_STUDENTS_WARNING]", stErr);
+    }
+
+    return NextResponse.json({
+      success: true,
+      agendas,
+      availableClasses: sharedClasses,
+      availableStudents: studentsList,
+    });
   } catch (err: any) {
     console.error("[GET_AGENDA_EXCEPTION]", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -32,14 +134,21 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const {
+      id: rawId,
       judul,
       deskripsi,
-      kategori = "bab_coming_soon",
+      kategori = "agenda",
       tanggal,
       jam_mulai = "07:30:00",
       jam_selesai = "09:00:00",
-      lokasi = "Ruang Belajar Matematika",
-      sekolah_id = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      jam,
+      lokasi = "Ruang Kelas",
+      sekolah_id = auth.profil?.sekolah_id || "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      target_type: rawTargetType = "all",
+      target_class_ids = [],
+      target_class_names = [],
+      target_student_ids = [],
+      target_student_names = [],
     } = body;
 
     if (!judul || !tanggal) {
@@ -49,32 +158,69 @@ export async function POST(req: Request) {
       );
     }
 
-    const supabase = createAdminClient();
+    const targetType = normalizeTargetType(rawTargetType);
+    if (targetType === "class" && (!Array.isArray(target_class_ids) || target_class_ids.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih minimal satu kelas tujuan untuk agenda bertarget kelas." },
+        { status: 400 }
+      );
+    }
+    if (targetType === "student" && (!Array.isArray(target_student_ids) || target_student_ids.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih atau masukkan minimal satu ID siswa tujuan." },
+        { status: 400 }
+      );
+    }
 
-    const { data, error } = await supabase
+    const validId =
+      typeof rawId === "string" && UUID_REGEX.test(rawId.trim())
+        ? rawId.trim()
+        : crypto.randomUUID();
+
+    const storedRecord = upsertStoredAgenda({
+      id: validId,
+      judul,
+      deskripsi: deskripsi || `Jadwal kegiatan ${judul}.`,
+      kategori,
+      tanggal,
+      jam_mulai: jam_mulai || jam || "07:30 WIB",
+      jam_selesai,
+      jam: jam || jam_mulai || "07:30 WIB",
+      lokasi,
+      sekolah_id,
+      target_type: targetType,
+      target_class_ids,
+      target_class_names,
+      target_student_ids,
+      target_student_names,
+      created_by: auth.user.id,
+    });
+
+    const supabase = createAdminClient();
+    const { error: dbErr } = await supabase
       .from("agenda_akademik")
       .insert({
+        id: validId,
         sekolah_id,
-        judul,
-        deskripsi: deskripsi || `Jadwal materi ${judul} untuk siswa Fase D.`,
-        kategori,
-        tanggal,
-        jam_mulai,
-        jam_selesai,
-        lokasi,
-      })
-      .select()
-      .single();
+        judul: storedRecord.judul,
+        deskripsi: storedRecord.deskripsi,
+        kategori: storedRecord.kategori,
+        tanggal: storedRecord.tanggal,
+        jam_mulai: storedRecord.jam_mulai,
+        jam_selesai: storedRecord.jam_selesai,
+        lokasi: storedRecord.lokasi,
+      });
 
-    if (error) {
-      console.error("[POST_AGENDA_ERROR]", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (dbErr) {
+      console.warn("[POST_AGENDA_DB_WARNING]", dbErr.message);
     }
+
+    await sendTargetedAgendaNotifications(supabase, storedRecord, true);
 
     return NextResponse.json({
       success: true,
-      message: "Bab coming soon berhasil dijadwalkan dan diintegrasikan ke kalender siswa!",
-      agenda: data,
+      message: "Agenda akademik berhasil disimpan dan dikirim sesuai target!",
+      agenda: storedRecord,
     });
   } catch (err: any) {
     console.error("[POST_AGENDA_EXCEPTION]", err);
@@ -94,15 +240,18 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "ID wajib disertakan." }, { status: 400 });
     }
 
-    const supabase = createAdminClient();
-    const { error } = await supabase
-      .from("agenda_akademik")
-      .delete()
-      .eq("id", id);
+    deleteStoredAgenda(id);
 
-    if (error) {
-      console.error("[DELETE_AGENDA_ERROR]", error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    const supabase = createAdminClient();
+    if (UUID_REGEX.test(id.trim())) {
+      const { error } = await supabase
+        .from("agenda_akademik")
+        .delete()
+        .eq("id", id.trim());
+
+      if (error) {
+        console.warn("[DELETE_AGENDA_DB_WARNING]", error.message);
+      }
     }
 
     return NextResponse.json({
@@ -129,12 +278,65 @@ export async function PATCH(req: Request) {
       tanggal,
       jam_mulai,
       jam_selesai,
+      jam,
       lokasi,
+      target_type: rawTargetType,
+      target_class_ids,
+      target_class_names,
+      target_student_ids,
+      target_student_names,
     } = body;
 
     if (!id) {
       return NextResponse.json({ error: "ID agenda wajib diisi." }, { status: 400 });
     }
+
+    const { agendas: existingList } = await import("@/lib/academic-agendas").then((m) => ({
+      agendas: m.getStoredAgendas().agendas,
+    }));
+    const existing = existingList.find((a) => String(a.id).trim() === String(id).trim());
+
+    const targetType = normalizeTargetType(rawTargetType ?? existing?.target_type ?? "all");
+    const nextClassIds =
+      target_class_ids !== undefined ? target_class_ids : existing?.target_class_ids || [];
+    const nextStudentIds =
+      target_student_ids !== undefined ? target_student_ids : existing?.target_student_ids || [];
+
+    if (targetType === "class" && (!Array.isArray(nextClassIds) || nextClassIds.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih minimal satu kelas tujuan untuk agenda bertarget kelas." },
+        { status: 400 }
+      );
+    }
+    if (targetType === "student" && (!Array.isArray(nextStudentIds) || nextStudentIds.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih atau masukkan minimal satu ID siswa tujuan." },
+        { status: 400 }
+      );
+    }
+
+    const storedRecord = upsertStoredAgenda({
+      id: String(id).trim(),
+      judul: judul ?? existing?.judul ?? "Agenda Akademik",
+      deskripsi: deskripsi !== undefined ? deskripsi : existing?.deskripsi,
+      kategori: kategori ?? existing?.kategori ?? "agenda",
+      tanggal: tanggal ?? existing?.tanggal ?? new Date().toISOString().split("T")[0],
+      jam_mulai: jam_mulai ?? jam ?? existing?.jam_mulai,
+      jam_selesai: jam_selesai !== undefined ? jam_selesai : existing?.jam_selesai,
+      jam: jam ?? jam_mulai ?? existing?.jam,
+      lokasi: lokasi !== undefined ? lokasi : existing?.lokasi,
+      sekolah_id: existing?.sekolah_id,
+      target_type: targetType,
+      target_class_ids: nextClassIds,
+      target_class_names:
+        target_class_names !== undefined ? target_class_names : existing?.target_class_names || [],
+      target_student_ids: nextStudentIds,
+      target_student_names:
+        target_student_names !== undefined
+          ? target_student_names
+          : existing?.target_student_names || [],
+      created_by: existing?.created_by || auth.user.id,
+    });
 
     const supabase = createAdminClient();
     const updatePayload: any = {};
@@ -146,47 +348,26 @@ export async function PATCH(req: Request) {
     if (jam_selesai !== undefined) updatePayload.jam_selesai = jam_selesai;
     if (lokasi !== undefined) updatePayload.lokasi = lokasi;
 
-    const { data, error } = await supabase
-      .from("agenda_akademik")
-      .update(updatePayload)
-      .eq("id", id)
-      .select()
-      .single();
+    if (UUID_REGEX.test(String(id).trim())) {
+      const { error } = await supabase
+        .from("agenda_akademik")
+        .update(updatePayload)
+        .eq("id", String(id).trim());
 
-    if (error) {
-      console.warn("[PATCH_AGENDA_DB_WARNING]", error.message);
-    }
-
-    // Insert broadcast notification into `notifikasi` table for students
-    try {
-      const { data: students } = await supabase
-        .from("profil")
-        .select("id")
-        .eq("peran", "siswa");
-
-      if (students && students.length > 0) {
-        const notifInserts = students.map((s) => ({
-          user_id: s.id,
-          judul: "Jadwal Akademik Diperbarui 📅",
-          pesan: `Guru telah memperbarui tanggal "${judul || data?.judul || "Agenda"}": ${tanggal || data?.tanggal} (${jam_mulai || data?.jam_mulai || "Waktu KBM"}).`,
-          tipe: "info",
-          dibaca: false,
-          link_url: "/dashboard?tab=calendar",
-        }));
-        await supabase.from("notifikasi").insert(notifInserts);
+      if (error) {
+        console.warn("[PATCH_AGENDA_DB_WARNING]", error.message);
       }
-    } catch (notifErr) {
-      console.warn("[AGENDA NOTIF INSERT WARNING]", notifErr);
     }
+
+    await sendTargetedAgendaNotifications(supabase, storedRecord, false);
 
     return NextResponse.json({
       success: true,
-      message: "Tanggal akademik berhasil diperbarui dan notifikasi dikirim ke siswa!",
-      agenda: data || { id, ...updatePayload },
+      message: "Jadwal akademik berhasil diperbarui sesuai target!",
+      agenda: storedRecord,
     });
   } catch (err: any) {
     console.error("[PATCH_AGENDA_EXCEPTION]", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
-
