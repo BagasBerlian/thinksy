@@ -29,10 +29,37 @@ async function sendTargetedAgendaNotifications(
 
     if (!students || students.length === 0) return;
 
+    // Jika target_type === "kelas", ambil daftar rombel kelas siswa (8A, 8B, 8C) dari anggota_kelas
+    const studentKelasMap = new Map<string, { id: string; nama_kelas: string }>();
+    if (agenda.target_type === "kelas") {
+      try {
+        const { data: anggotaRows } = await supabase
+          .from("anggota_kelas")
+          .select("siswa_id, kelas:kelas_id ( id, nama_kelas )");
+        (anggotaRows || []).forEach((row: any) => {
+          const k = Array.isArray(row.kelas) ? row.kelas[0] : row.kelas;
+          if (row.siswa_id && k?.id) {
+            studentKelasMap.set(row.siswa_id, {
+              id: String(k.id),
+              nama_kelas: String(k.nama_kelas || ""),
+            });
+          }
+        });
+      } catch {}
+    }
+
     const targetStudents = students.filter((s) => {
       if (agenda.target_type === "all") return true;
       if (agenda.target_type === "student") {
         return isAgendaVisibleToStudent(agenda, s.id, []);
+      }
+      if (agenda.target_type === "kelas") {
+        return isAgendaVisibleToStudent(
+          agenda,
+          s.id,
+          [],
+          studentKelasMap.get(s.id) || null
+        );
       }
       if (agenda.target_type === "class") {
         const joined = getStudentJoinedClasses(s.id);
@@ -88,7 +115,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, agendas });
     }
 
-    // Sertakan daftar kelas aktif & daftar siswa riil dari DB untuk selector target guru
+    // 1. Daftar Classes (per tajuk mata pelajaran / kursus Classroom)
     const sharedClasses = getAllSharedClasses().map((c) => ({
       id: c.id,
       name: c.nama_kelas || c.name,
@@ -96,6 +123,26 @@ export async function GET(req: Request) {
       code: c.kode_kelas || c.subjectCode,
     }));
 
+    // 2. Daftar Kelas Rombel (8A, 8B, 8C) dari tabel `kelas`
+    let availableKelas: { id: string; name: string }[] = [];
+    try {
+      const { data: dbKelas } = await supabase
+        .from("kelas")
+        .select("id, nama_kelas")
+        .order("nama_kelas", { ascending: true });
+      if (Array.isArray(dbKelas)) {
+        availableKelas = dbKelas
+          .filter((k) => Boolean(k.nama_kelas))
+          .map((k) => ({
+            id: String(k.id),
+            name: String(k.nama_kelas),
+          }));
+      }
+    } catch (kErr) {
+      console.warn("[GET_AGENDA_KELAS_WARNING]", kErr);
+    }
+
+    // 3. Daftar siswa riil dari DB untuk selector target guru
     let studentsList: { id: string; nama_lengkap: string; nisn?: string | null }[] = [];
     try {
       const { data: dbStudents } = await supabase
@@ -119,6 +166,7 @@ export async function GET(req: Request) {
       success: true,
       agendas,
       availableClasses: sharedClasses,
+      availableKelas,
       availableStudents: studentsList,
     });
   } catch (err: any) {
@@ -147,6 +195,8 @@ export async function POST(req: Request) {
       target_type: rawTargetType = "all",
       target_class_ids = [],
       target_class_names = [],
+      target_kelas_ids = [],
+      target_kelas_names = [],
       target_student_ids = [],
       target_student_names = [],
     } = body;
@@ -161,7 +211,13 @@ export async function POST(req: Request) {
     const targetType = normalizeTargetType(rawTargetType);
     if (targetType === "class" && (!Array.isArray(target_class_ids) || target_class_ids.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih minimal satu kelas tujuan untuk agenda bertarget kelas." },
+        { error: "Pilih minimal satu Classes (mata pelajaran) tujuan." },
+        { status: 400 }
+      );
+    }
+    if (targetType === "kelas" && (!Array.isArray(target_kelas_ids) || target_kelas_ids.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih minimal satu Kelas (8A/8B/8C) tujuan." },
         { status: 400 }
       );
     }
@@ -191,6 +247,8 @@ export async function POST(req: Request) {
       target_type: targetType,
       target_class_ids,
       target_class_names,
+      target_kelas_ids,
+      target_kelas_names,
       target_student_ids,
       target_student_names,
       created_by: auth.user.id,
@@ -283,6 +341,8 @@ export async function PATCH(req: Request) {
       target_type: rawTargetType,
       target_class_ids,
       target_class_names,
+      target_kelas_ids,
+      target_kelas_names,
       target_student_ids,
       target_student_names,
     } = body;
@@ -299,12 +359,20 @@ export async function PATCH(req: Request) {
     const targetType = normalizeTargetType(rawTargetType ?? existing?.target_type ?? "all");
     const nextClassIds =
       target_class_ids !== undefined ? target_class_ids : existing?.target_class_ids || [];
+    const nextKelasIds =
+      target_kelas_ids !== undefined ? target_kelas_ids : existing?.target_kelas_ids || [];
     const nextStudentIds =
       target_student_ids !== undefined ? target_student_ids : existing?.target_student_ids || [];
 
     if (targetType === "class" && (!Array.isArray(nextClassIds) || nextClassIds.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih minimal satu kelas tujuan untuk agenda bertarget kelas." },
+        { error: "Pilih minimal satu Classes (mata pelajaran) tujuan." },
+        { status: 400 }
+      );
+    }
+    if (targetType === "kelas" && (!Array.isArray(nextKelasIds) || nextKelasIds.length === 0)) {
+      return NextResponse.json(
+        { error: "Pilih minimal satu Kelas (8A/8B/8C) tujuan." },
         { status: 400 }
       );
     }
@@ -330,6 +398,9 @@ export async function PATCH(req: Request) {
       target_class_ids: nextClassIds,
       target_class_names:
         target_class_names !== undefined ? target_class_names : existing?.target_class_names || [],
+      target_kelas_ids: nextKelasIds,
+      target_kelas_names:
+        target_kelas_names !== undefined ? target_kelas_names : existing?.target_kelas_names || [],
       target_student_ids: nextStudentIds,
       target_student_names:
         target_student_names !== undefined

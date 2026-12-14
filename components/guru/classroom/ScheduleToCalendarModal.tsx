@@ -11,6 +11,11 @@ export interface TargetClassOption {
   code?: string;
 }
 
+export interface TargetKelasOption {
+  id: string;
+  name: string;
+}
+
 export interface TargetStudentOption {
   id: string;
   nama_lengkap: string;
@@ -27,9 +32,11 @@ export interface AcademicAgendaItem {
   lokasi: string;
   badgeLabel?: string;
   siswaCount?: number;
-  target_type?: "all" | "class" | "student";
+  target_type?: "all" | "class" | "kelas" | "student";
   target_class_ids?: string[];
   target_class_names?: string[];
+  target_kelas_ids?: string[];
+  target_kelas_names?: string[];
   target_student_ids?: string[];
   target_student_names?: string[];
 }
@@ -41,8 +48,9 @@ export interface ScheduleAgendaDefaults {
   tanggal?: string;
   jam?: string;
   lokasi?: string;
-  target_type?: "all" | "class" | "student";
+  target_type?: "all" | "class" | "kelas" | "student";
   target_class_ids?: string[];
+  target_kelas_ids?: string[];
   target_student_ids?: string[];
 }
 
@@ -52,6 +60,7 @@ interface ScheduleAgendaFormModalProps {
   editingAgenda?: AcademicAgendaItem | null;
   defaults?: ScheduleAgendaDefaults;
   availableClassesProp?: TargetClassOption[];
+  availableKelasProp?: TargetKelasOption[];
   availableStudentsProp?: TargetStudentOption[];
   onSaved?: (agenda: AcademicAgendaItem, isNew: boolean) => void;
 }
@@ -90,6 +99,7 @@ export function ScheduleAgendaFormModal({
   editingAgenda = null,
   defaults,
   availableClassesProp = [],
+  availableKelasProp = [],
   availableStudentsProp = [],
   onSaved,
 }: ScheduleAgendaFormModalProps) {
@@ -98,6 +108,9 @@ export function ScheduleAgendaFormModal({
 
   const [availableClasses, setAvailableClasses] = useState<TargetClassOption[]>(
     availableClassesProp
+  );
+  const [availableKelas, setAvailableKelas] = useState<TargetKelasOption[]>(
+    availableKelasProp
   );
   const [availableStudents, setAvailableStudents] = useState<TargetStudentOption[]>(
     availableStudentsProp
@@ -109,8 +122,9 @@ export function ScheduleAgendaFormModal({
   const [kategori, setKategori] = useState<"tugas" | "ujian" | "kbm" | "agenda">("tugas");
   const [lokasi, setLokasi] = useState("Ruang Kelas");
   const [deskripsi, setDeskripsi] = useState("");
-  const [targetType, setTargetType] = useState<"all" | "class" | "student">("all");
+  const [targetType, setTargetType] = useState<"all" | "class" | "kelas" | "student">("all");
   const [targetClassIds, setTargetClassIds] = useState<string[]>([]);
+  const [targetKelasIds, setTargetKelasIds] = useState<string[]>([]);
   const [targetStudentIds, setTargetStudentIds] = useState<string[]>([]);
   const [manualStudentId, setManualStudentId] = useState("");
   const [studentQuery, setStudentQuery] = useState("");
@@ -142,6 +156,7 @@ export function ScheduleAgendaFormModal({
       setDeskripsi(editingAgenda.deskripsi || "");
       setTargetType(editingAgenda.target_type || "all");
       setTargetClassIds(editingAgenda.target_class_ids || []);
+      setTargetKelasIds(editingAgenda.target_kelas_ids || []);
       setTargetStudentIds(editingAgenda.target_student_ids || []);
     } else {
       setJudul(defaults?.judul || "");
@@ -152,6 +167,7 @@ export function ScheduleAgendaFormModal({
       setDeskripsi(defaults?.deskripsi || "");
       setTargetType(defaults?.target_type || "all");
       setTargetClassIds(defaults?.target_class_ids || []);
+      setTargetKelasIds(defaults?.target_kelas_ids || []);
       setTargetStudentIds(defaults?.target_student_ids || []);
     }
   }, [isOpen, editingAgenda, defaults, todayStr]);
@@ -177,6 +193,10 @@ export function ScheduleAgendaFormModal({
           });
         }
 
+        if (Array.isArray(data.availableKelas)) {
+          setAvailableKelas(data.availableKelas);
+        }
+
         if (Array.isArray(data.availableStudents)) {
           setAvailableStudents(data.availableStudents);
         }
@@ -193,6 +213,12 @@ export function ScheduleAgendaFormModal({
   const toggleClassId = (classId: string) => {
     setTargetClassIds((prev) =>
       prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
+    );
+  };
+
+  const toggleKelasId = (kelasId: string) => {
+    setTargetKelasIds((prev) =>
+      prev.includes(kelasId) ? prev.filter((id) => id !== kelasId) : [...prev, kelasId]
     );
   };
 
@@ -224,7 +250,11 @@ export function ScheduleAgendaFormModal({
       return;
     }
     if (targetType === "class" && targetClassIds.length === 0) {
-      setErrorMsg("Pilih minimal satu kelas target.");
+      setErrorMsg("Pilih minimal satu Classes (mata pelajaran) target.");
+      return;
+    }
+    if (targetType === "kelas" && targetKelasIds.length === 0) {
+      setErrorMsg("Pilih minimal satu Kelas (8A/8B/8C) target.");
       return;
     }
     if (targetType === "student" && targetStudentIds.length === 0) {
@@ -236,6 +266,9 @@ export function ScheduleAgendaFormModal({
     const isNew = !editingAgenda?.id;
     const selectedClassNames = targetClassIds.map(
       (cid) => availableClasses.find((c) => c.id === cid)?.name || cid
+    );
+    const selectedKelasNames = targetKelasIds.map(
+      (kid) => availableKelas.find((k) => k.id === kid)?.name || kid
     );
     const selectedStudentNames = targetStudentIds.map(
       (sid) => availableStudents.find((s) => s.id === sid)?.nama_lengkap || sid
@@ -253,6 +286,8 @@ export function ScheduleAgendaFormModal({
       target_type: targetType,
       target_class_ids: targetType === "class" ? targetClassIds : [],
       target_class_names: targetType === "class" ? selectedClassNames : [],
+      target_kelas_ids: targetType === "kelas" ? targetKelasIds : [],
+      target_kelas_names: targetType === "kelas" ? selectedKelasNames : [],
       target_student_ids: targetType === "student" ? targetStudentIds : [],
       target_student_names: targetType === "student" ? selectedStudentNames : [],
     };
@@ -282,6 +317,8 @@ export function ScheduleAgendaFormModal({
         target_type: data?.agenda?.target_type || payload.target_type,
         target_class_ids: data?.agenda?.target_class_ids || payload.target_class_ids,
         target_class_names: data?.agenda?.target_class_names || payload.target_class_names,
+        target_kelas_ids: data?.agenda?.target_kelas_ids || payload.target_kelas_ids,
+        target_kelas_names: data?.agenda?.target_kelas_names || payload.target_kelas_names,
         target_student_ids: data?.agenda?.target_student_ids || payload.target_student_ids,
         target_student_names: data?.agenda?.target_student_names || payload.target_student_names,
       };
@@ -445,10 +482,11 @@ export function ScheduleAgendaFormModal({
                 Target Penerima Event <span className="text-rose-500">*</span>
               </label>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { id: "all", label: "Semua Siswa" },
-                  { id: "class", label: "Kelas Tertentu" },
+                  { id: "class", label: "Classes (Mapel)" },
+                  { id: "kelas", label: "Kelas (8A/8B/8C)" },
                   { id: "student", label: "Siswa Khusus (ID)" },
                 ].map((opt) => (
                   <button
@@ -469,10 +507,10 @@ export function ScheduleAgendaFormModal({
               {targetType === "class" && (
                 <div className="space-y-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                   <div className="text-[11px] text-slate-600 font-medium">
-                    Pilih kelas yang melihat event ini ({targetClassIds.length} dipilih):
+                    Pilih Classes / mata pelajaran yang melihat event ini ({targetClassIds.length} dipilih):
                   </div>
                   {availableClasses.length === 0 ? (
-                    <p className="text-xs text-slate-500">Belum ada kelas terdaftar.</p>
+                    <p className="text-xs text-slate-500">Belum ada Classes (mapel) terdaftar.</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                       {availableClasses.map((cls) => {
@@ -490,6 +528,38 @@ export function ScheduleAgendaFormModal({
                           >
                             {selected && <Check className="w-3 h-3" />}
                             <span>{cls.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {targetType === "kelas" && (
+                <div className="space-y-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                  <div className="text-[11px] text-slate-600 font-medium">
+                    Pilih Kelas (rombel 8A / 8B / 8C) yang melihat event ini ({targetKelasIds.length} dipilih):
+                  </div>
+                  {availableKelas.length === 0 ? (
+                    <p className="text-xs text-slate-500">Belum ada rombel kelas (8A/8B/8C) terdaftar.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                      {availableKelas.map((kls) => {
+                        const selected = targetKelasIds.includes(kls.id);
+                        return (
+                          <button
+                            key={kls.id}
+                            type="button"
+                            onClick={() => toggleKelasId(kls.id)}
+                            className={`px-3 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+                              selected
+                                ? "bg-slate-900 text-white border-slate-900"
+                                : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                            }`}
+                          >
+                            {selected && <Check className="w-3 h-3" />}
+                            <span>{kls.name}</span>
                           </button>
                         );
                       })}

@@ -158,8 +158,8 @@ export default function GuruUjianGridClient({
                     : undefined,
                   jam: `${u.durasi_menit} Menit`,
                   lokasi: "Ruang Ujian Online",
-                  target_type: u.kelas?.id ? "class" : "all",
-                  target_class_ids: u.kelas?.id ? [u.kelas.id] : [],
+                  target_type: u.kelas?.id ? "kelas" : "all",
+                  target_kelas_ids: u.kelas?.id ? [u.kelas.id] : [],
                 }}
                 className="py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
               />

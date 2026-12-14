@@ -35,9 +35,11 @@ export interface AgendaAkademikItem {
   jam_selesai?: string | null;
   jam?: string | null;
   lokasi?: string | null;
-  target_type?: "all" | "class" | "student";
+  target_type?: "all" | "class" | "kelas" | "student";
   target_class_ids?: string[];
   target_class_names?: string[];
+  target_kelas_ids?: string[];
+  target_kelas_names?: string[];
   target_student_ids?: string[];
   target_student_names?: string[];
 }
@@ -210,6 +212,7 @@ export interface StudentDashboardProps {
     checkInTime: string | null;
     checkInStatus?: string | null;
     tingkat_kelas?: number;
+    kelas_id?: string | null;
     nama_kelas?: string;
     nisn?: string | null;
     nis?: string | null;

@@ -28,10 +28,31 @@ export async function GET() {
 
     const merged = mergeDbAndStoredAgendas(dbAgendas || []);
     const enrolledClasses = getStudentJoinedClasses(auth.user.id);
+
+    // Ambil rombel kelas siswa (8A, 8B, 8C) dari anggota_kelas -> kelas
+    let studentKelasInfo: { id?: string | null; nama_kelas?: string | null } | null = null;
+    try {
+      const { data: memberKelas } = await adminSupabase
+        .from("anggota_kelas")
+        .select("kelas ( id, nama_kelas )")
+        .eq("siswa_id", auth.user.id)
+        .maybeSingle();
+      const k = Array.isArray(memberKelas?.kelas)
+        ? memberKelas.kelas[0]
+        : memberKelas?.kelas;
+      if (k) {
+        studentKelasInfo = {
+          id: (k as any).id || null,
+          nama_kelas: (k as any).nama_kelas || null,
+        };
+      }
+    } catch {}
+
     const visibleAgendas = filterAgendasForStudent(
       merged,
       auth.user.id,
-      enrolledClasses
+      enrolledClasses,
+      studentKelasInfo
     );
 
     return NextResponse.json({

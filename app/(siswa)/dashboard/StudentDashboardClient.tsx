@@ -865,6 +865,29 @@ export default function StudentDashboardClient({
         return targets.includes(myId);
       }
 
+      if (targetType === "kelas") {
+        const kelasTargets: string[] = [
+          ...(Array.isArray(agenda?.target_kelas_ids) ? agenda.target_kelas_ids : []),
+          ...(Array.isArray(agenda?.target_kelas_names) ? agenda.target_kelas_names : []),
+        ].map((k: any) => String(k).toLowerCase().trim());
+        if (kelasTargets.length === 0) return false;
+
+        const studentKelasTokens = new Set<string>();
+        const kId = (userProfile as any)?.kelas_id;
+        const kName = profileState?.nama_kelas || userProfile?.nama_kelas || "";
+        if (kId) studentKelasTokens.add(String(kId).toLowerCase().trim());
+        if (kName) {
+          const clean = String(kName).toLowerCase().trim();
+          studentKelasTokens.add(clean);
+          const stripped = clean.replace(/^kelas\s+/i, "").trim();
+          if (stripped) {
+            studentKelasTokens.add(stripped);
+            studentKelasTokens.add(`kelas ${stripped}`);
+          }
+        }
+        return kelasTargets.some((t) => studentKelasTokens.has(t));
+      }
+
       if (targetType === "class") {
         if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) return false;
         const targets: string[] = Array.isArray(agenda?.target_class_ids)
@@ -891,7 +914,7 @@ export default function StudentDashboardClient({
 
       return true;
     },
-    [userProfile?.id, enrolledClasses]
+    [userProfile, profileState?.nama_kelas, enrolledClasses]
   );
 
   // Fetch authoritative server-filtered agendas whenever enrolledClasses changes
@@ -951,6 +974,8 @@ export default function StudentDashboardClient({
               target_type: item.target_type || "all",
               target_class_ids: item.target_class_ids || [],
               target_class_names: item.target_class_names || [],
+              target_kelas_ids: item.target_kelas_ids || [],
+              target_kelas_names: item.target_kelas_names || [],
               target_student_ids: item.target_student_ids || [],
               target_student_names: item.target_student_names || [],
             };
@@ -2417,6 +2442,8 @@ export default function StudentDashboardClient({
               enrolledClasses={enrolledClasses}
               studentId={(userProfile as any)?.id || userProfile?.email || "student"}
               studentName={studentName}
+              studentKelasId={userProfile?.kelas_id || null}
+              studentClassName={profileState.nama_kelas || userProfile?.nama_kelas || null}
               onBackToHome={() => setClassroomView("home")}
             />
           ) : classroomView === "matematika" ? (

@@ -1,7 +1,12 @@
 import fs from "fs";
 import path from "path";
 
-export type AgendaTargetType = "all" | "class" | "student";
+export type AgendaTargetType = "all" | "class" | "kelas" | "student";
+
+export interface StudentKelasInfo {
+  id?: string | null;
+  nama_kelas?: string | null;
+}
 
 export interface TargetedAgendaRecord {
   id: string;
@@ -17,6 +22,8 @@ export interface TargetedAgendaRecord {
   target_type: AgendaTargetType;
   target_class_ids: string[];
   target_class_names?: string[];
+  target_kelas_ids?: string[];
+  target_kelas_names?: string[];
   target_student_ids: string[];
   target_student_names?: string[];
   created_by?: string | null;
@@ -83,7 +90,9 @@ function normalizeStrList(input: unknown): string[] {
 }
 
 export function normalizeTargetType(raw: unknown): AgendaTargetType {
-  if (raw === "class" || raw === "student" || raw === "all") return raw;
+  if (raw === "class" || raw === "kelas" || raw === "student" || raw === "all") {
+    return raw;
+  }
   return "all";
 }
 
@@ -119,6 +128,8 @@ export function upsertStoredAgenda(
     target_type: targetType,
     target_class_ids: targetType === "class" ? normalizeStrList(input.target_class_ids) : [],
     target_class_names: targetType === "class" ? normalizeStrList(input.target_class_names) : [],
+    target_kelas_ids: targetType === "kelas" ? normalizeStrList(input.target_kelas_ids) : [],
+    target_kelas_names: targetType === "kelas" ? normalizeStrList(input.target_kelas_names) : [],
     target_student_ids: targetType === "student" ? normalizeStrList(input.target_student_ids) : [],
     target_student_names:
       targetType === "student" ? normalizeStrList(input.target_student_names) : [],
@@ -181,6 +192,8 @@ export function mergeDbAndStoredAgendas(dbRows: any[] = []): TargetedAgendaRecor
       target_type: normalizeTargetType(row.target_type),
       target_class_ids: normalizeStrList(row.target_class_ids),
       target_class_names: normalizeStrList(row.target_class_names),
+      target_kelas_ids: normalizeStrList(row.target_kelas_ids),
+      target_kelas_names: normalizeStrList(row.target_kelas_names),
       target_student_ids: normalizeStrList(row.target_student_ids),
       target_student_names: normalizeStrList(row.target_student_names),
     });
@@ -199,13 +212,30 @@ export function mergeDbAndStoredAgendas(dbRows: any[] = []): TargetedAgendaRecor
   );
 }
 
+function addKelasTokens(set: Set<string>, raw?: string | null) {
+  if (!raw) return;
+  const clean = String(raw).toLowerCase().trim();
+  if (!clean) return;
+  set.add(clean);
+  const withoutPrefix = clean.replace(/^kelas\s+/i, "").trim();
+  if (withoutPrefix) {
+    set.add(withoutPrefix);
+    set.add(`kelas ${withoutPrefix}`);
+  }
+}
+
 /**
- * Memeriksa apakah suatu agenda boleh dilihat oleh siswa berdasarkan target kelas & target ID siswa.
+ * Memeriksa apakah suatu agenda boleh dilihat oleh siswa berdasarkan:
+ * - target_type === "all": semua siswa
+ * - target_type === "class": Classes per tajuk mapel (Matematika, Coding, IPA, Bahasa Inggris, dll)
+ * - target_type === "kelas": Rombel kelas siswa (8A, 8B, 8C)
+ * - target_type === "student": ID siswa khusus
  */
 export function isAgendaVisibleToStudent(
   agenda: Partial<TargetedAgendaRecord>,
   studentId?: string | null,
-  enrolledClasses: any[] = []
+  enrolledClasses: any[] = [],
+  studentKelasInfo?: StudentKelasInfo | null
 ): boolean {
   const targetType = normalizeTargetType(agenda?.target_type);
 
@@ -222,13 +252,31 @@ export function isAgendaVisibleToStudent(
     return targets.includes(cleanStudentId);
   }
 
+  if (targetType === "kelas") {
+    const targetTokens = new Set<string>();
+    normalizeStrList(agenda.target_kelas_ids).forEach((v) => addKelasTokens(targetTokens, v));
+    normalizeStrList(agenda.target_kelas_names).forEach((v) => addKelasTokens(targetTokens, v));
+    if (targetTokens.size === 0) return false;
+
+    const studentTokens = new Set<string>();
+    if (studentKelasInfo?.id) addKelasTokens(studentTokens, studentKelasInfo.id);
+    if (studentKelasInfo?.nama_kelas) addKelasTokens(studentTokens, studentKelasInfo.nama_kelas);
+    if (studentTokens.size === 0) return false;
+
+    for (const tk of targetTokens) {
+      if (studentTokens.has(tk)) return true;
+    }
+    return false;
+  }
+
   if (targetType === "class") {
     if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
       return false;
     }
-    const targetClasses = normalizeStrList(agenda.target_class_ids).map((c) =>
-      c.toLowerCase().trim()
-    );
+    const targetClasses = [
+      ...normalizeStrList(agenda.target_class_ids),
+      ...normalizeStrList(agenda.target_class_names),
+    ].map((c) => c.toLowerCase().trim());
     if (targetClasses.length === 0) return false;
 
     const studentClassTokens = new Set<string>();
@@ -248,8 +296,11 @@ export function isAgendaVisibleToStudent(
 export function filterAgendasForStudent<T extends Partial<TargetedAgendaRecord>>(
   agendas: T[],
   studentId?: string | null,
-  enrolledClasses: any[] = []
+  enrolledClasses: any[] = [],
+  studentKelasInfo?: StudentKelasInfo | null
 ): T[] {
   if (!Array.isArray(agendas)) return [];
-  return agendas.filter((ag) => isAgendaVisibleToStudent(ag, studentId, enrolledClasses));
+  return agendas.filter((ag) =>
+    isAgendaVisibleToStudent(ag, studentId, enrolledClasses, studentKelasInfo)
+  );
 }

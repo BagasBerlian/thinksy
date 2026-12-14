@@ -22,6 +22,7 @@ import {
   ScheduleAgendaDefaults,
   ScheduleAgendaFormModal,
   TargetClassOption,
+  TargetKelasOption,
   TargetStudentOption,
 } from "./ScheduleToCalendarModal";
 
@@ -76,6 +77,7 @@ export default function GuruClassroomCalendarView({
       code: c.subjectCode || c.kode_kelas,
     }))
   );
+  const [availableKelas, setAvailableKelas] = useState<TargetKelasOption[]>([]);
   const [availableStudents, setAvailableStudents] = useState<TargetStudentOption[]>([]);
 
   // Modal Create / Edit State (memakai ScheduleAgendaFormModal sederhana)
@@ -117,6 +119,8 @@ export default function GuruClassroomCalendarView({
             target_type: a.target_type || "all",
             target_class_ids: Array.isArray(a.target_class_ids) ? a.target_class_ids : [],
             target_class_names: Array.isArray(a.target_class_names) ? a.target_class_names : [],
+            target_kelas_ids: Array.isArray(a.target_kelas_ids) ? a.target_kelas_ids : [],
+            target_kelas_names: Array.isArray(a.target_kelas_names) ? a.target_kelas_names : [],
             target_student_ids: Array.isArray(a.target_student_ids) ? a.target_student_ids : [],
             target_student_names: Array.isArray(a.target_student_names)
               ? a.target_student_names
@@ -132,6 +136,10 @@ export default function GuruClassroomCalendarView({
             data.availableClasses.forEach((c: TargetClassOption) => byId.set(c.id, c));
             return Array.from(byId.values());
           });
+        }
+
+        if (Array.isArray(data.availableKelas)) {
+          setAvailableKelas(data.availableKelas);
         }
 
         if (Array.isArray(data.availableStudents)) {
@@ -572,8 +580,13 @@ export default function GuruClassroomCalendarView({
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-white text-slate-600 border-slate-200">
                         {item.target_type === "student"
                           ? `Khusus ${(item.target_student_ids || []).length} Siswa`
+                          : item.target_type === "kelas"
+                          ? `Kelas: ${(item.target_kelas_names?.length
+                              ? item.target_kelas_names
+                              : item.target_kelas_ids || []
+                            ).join(", ")}`
                           : item.target_type === "class"
-                          ? `Kelas: ${(item.target_class_names?.length
+                          ? `Classes: ${(item.target_class_names?.length
                               ? item.target_class_names
                               : item.target_class_ids || []
                             ).join(", ")}`
@@ -658,6 +671,7 @@ export default function GuruClassroomCalendarView({
         editingAgenda={editingAgenda}
         defaults={modalDefaults}
         availableClassesProp={availableClasses}
+        availableKelasProp={availableKelas}
         availableStudentsProp={availableStudents}
         onSaved={(savedItem, isNew) => {
           setAgendas((prev) =>

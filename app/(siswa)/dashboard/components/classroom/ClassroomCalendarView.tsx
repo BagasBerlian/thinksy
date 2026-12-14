@@ -33,6 +33,8 @@ interface ClassroomCalendarViewProps {
   enrolledClasses?: ClassroomCardItem[];
   studentId?: string;
   studentName?: string;
+  studentKelasId?: string | null;
+  studentClassName?: string | null;
   onBackToHome: () => void;
 }
 
@@ -115,9 +117,11 @@ interface CombinedCalendarEvent {
   tanggal: string;
   jam?: string | null;
   lokasi?: string | null;
-  target_type?: "all" | "class" | "student";
+  target_type?: "all" | "class" | "kelas" | "student";
   target_class_names?: string[];
   target_class_ids?: string[];
+  target_kelas_names?: string[];
+  target_kelas_ids?: string[];
   mapel?: string;
   passingGrade?: number;
   durasiMenit?: number;
@@ -128,6 +132,8 @@ export default function ClassroomCalendarView({
   examsData = [],
   enrolledClasses = [],
   studentId = "",
+  studentKelasId = null,
+  studentClassName = null,
   onBackToHome,
 }: ClassroomCalendarViewProps) {
   const today = useMemo(() => new Date(), []);
@@ -183,6 +189,22 @@ export default function ClassroomCalendarView({
     return set;
   }, [enrolledClasses]);
 
+  // Token rombel kelas milik siswa (8A, 8B, 8C) untuk target_type === "kelas"
+  const studentKelasTokens = useMemo(() => {
+    const set = new Set<string>();
+    if (studentKelasId) set.add(String(studentKelasId).toLowerCase().trim());
+    if (studentClassName) {
+      const clean = String(studentClassName).toLowerCase().trim();
+      set.add(clean);
+      const stripped = clean.replace(/^kelas\s+/i, "").trim();
+      if (stripped) {
+        set.add(stripped);
+        set.add(`kelas ${stripped}`);
+      }
+    }
+    return set;
+  }, [studentKelasId, studentClassName]);
+
   // Filter agenda guru sesuai target (double-check di client selain filtering dari server)
   const visibleTeacherAgendas = useMemo<CombinedCalendarEvent[]>(() => {
     const cleanStudentId = (studentId || "").toLowerCase().trim();
@@ -198,11 +220,20 @@ export default function ClassroomCalendarView({
           );
           return ids.includes(cleanStudentId);
         }
+        if (targetType === "kelas") {
+          if (studentKelasTokens.size === 0) return false;
+          const kelasTokens = [
+            ...(ag.target_kelas_ids || []),
+            ...(ag.target_kelas_names || []),
+          ].map((k) => String(k).toLowerCase().trim());
+          return kelasTokens.some((kt) => studentKelasTokens.has(kt));
+        }
         if (targetType === "class") {
           if (studentClassTokens.size === 0) return false;
-          const classIds = (ag.target_class_ids || []).map((c) =>
-            String(c).toLowerCase().trim()
-          );
+          const classIds = [
+            ...(ag.target_class_ids || []),
+            ...(ag.target_class_names || []),
+          ].map((c) => String(c).toLowerCase().trim());
           return classIds.some((cid) => studentClassTokens.has(cid));
         }
         return true;
@@ -223,8 +254,10 @@ export default function ClassroomCalendarView({
         target_type: ag.target_type || "all",
         target_class_names: ag.target_class_names || [],
         target_class_ids: ag.target_class_ids || [],
+        target_kelas_names: ag.target_kelas_names || [],
+        target_kelas_ids: ag.target_kelas_ids || [],
       }));
-  }, [agendasData, studentId, studentClassTokens]);
+  }, [agendasData, studentId, studentClassTokens, studentKelasTokens]);
 
   // Tenggat ujian/ulangan aktif hanya dari kelas yang sudah diikuti siswa (tanpa dummy hardcoded)
   const enrolledExamDeadlines = useMemo<CombinedCalendarEvent[]>(() => {
@@ -643,11 +676,21 @@ export default function ClassroomCalendarView({
                           <UserCheck className="w-3 h-3" />
                           <span>Agenda Khusus Anda</span>
                         </span>
+                      ) : ev.target_type === "kelas" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          <Layers className="w-3 h-3" />
+                          <span>
+                            Kelas:{" "}
+                            {ev.target_kelas_names && ev.target_kelas_names.length > 0
+                              ? ev.target_kelas_names.join(", ")
+                              : ev.target_kelas_ids?.join(", ") || "Rombel"}
+                          </span>
+                        </span>
                       ) : ev.target_type === "class" ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
                           <Layers className="w-3 h-3" />
                           <span>
-                            Kelas:{" "}
+                            Classes:{" "}
                             {ev.target_class_names && ev.target_class_names.length > 0
                               ? ev.target_class_names.join(", ")
                               : ev.target_class_ids?.join(", ") || ev.mapel || "Terdaftar"}

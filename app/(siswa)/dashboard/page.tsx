@@ -243,6 +243,7 @@ export default async function SiswaDashboardPage() {
 
     // Check student's enrolled class level
     let userTingkatKelas = 8; // Default SMP Kelas 8
+    let userKelasId: string | null = null;
     let userNamaKelas = "Kelas 8";
 
     const { data: memberKelas } = await adminSupabase
@@ -252,7 +253,11 @@ export default async function SiswaDashboardPage() {
       .maybeSingle();
 
     if (memberKelas?.kelas) {
-      const namaK = (memberKelas.kelas as any).nama_kelas || "";
+      const kObj = Array.isArray(memberKelas.kelas)
+        ? memberKelas.kelas[0]
+        : memberKelas.kelas;
+      userKelasId = (kObj as any)?.id || null;
+      const namaK = (kObj as any)?.nama_kelas || "";
       if (namaK) {
         userNamaKelas = namaK;
         if (/\b7\b|VII|Kelas\s*7/i.test(namaK)) {
@@ -302,6 +307,7 @@ export default async function SiswaDashboardPage() {
       checkInTime,
       checkInStatus,
       tingkat_kelas: userTingkatKelas,
+      kelas_id: userKelasId,
       nama_kelas: userNamaKelas,
       nisn: profil?.nisn || (user.user_metadata?.nisn as string) || "0089247182",
       nis: profil?.nis || (user.user_metadata?.nis as string) || "260481",
@@ -613,11 +619,15 @@ export default async function SiswaDashboardPage() {
           );
         });
 
-  // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, kelas yang diikuti, atau ID siswa ini
+  // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, classes yang diikuti, rombel kelas (8A/8B/8C), atau ID siswa ini
   const agendasData = filterAgendasForStudent(
     mergeDbAndStoredAgendas(dbAgendas || []),
     user.id,
-    classesData
+    classesData,
+    {
+      id: userProfile.kelas_id || null,
+      nama_kelas: userProfile.nama_kelas || null,
+    }
   );
 
   return (
