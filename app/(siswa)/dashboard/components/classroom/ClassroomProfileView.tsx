@@ -37,6 +37,8 @@ interface ClassroomProfileViewProps {
   learningProgressPercent?: number;
   allChapters?: any[];
   agendasData?: any[];
+  enrolledClasses?: any[];
+  onOpenJoinClass?: () => void;
   onBackToHome: () => void;
   onPhotoUpdated?: (newPhoto: string) => void;
 }
@@ -56,11 +58,13 @@ export default function ClassroomProfileView({
   studentEmail = "siswa@sekolah.sch.id",
   studentClass = "Kelas 8A",
   schoolName = "SMK Muhammadiyah 1",
-  waliKelas = "Ibu Siti Rahmawati, M.Pd.",
+  waliKelas = "-",
   studentPhoto = DEFAULT_STUDENT_PHOTO,
   learningProgressPercent = 0,
   allChapters = [],
   agendasData = [],
+  enrolledClasses = [],
+  onOpenJoinClass,
   onBackToHome,
   onPhotoUpdated,
 }: ClassroomProfileViewProps) {
@@ -192,9 +196,37 @@ export default function ClassroomProfileView({
   );
 
   const displayChapters = useMemo(() => {
-    const baseList = allChapters && allChapters.length > 0 ? allChapters : fallbackChapters;
+    // Jika siswa belum bergabung ke kelas mana pun, tidak ada daftar bab yang ditampilkan
+    if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
+      return [];
+    }
 
-    return baseList.map((ch: any) => {
+    const enrolledSubjects = enrolledClasses
+      .map((c: any) =>
+        String(c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "")
+          .toLowerCase()
+          .trim()
+      )
+      .filter(Boolean);
+
+    const hasMath = enrolledSubjects.some(
+      (s) => s.includes("matematika") || s.includes("math") || s.includes("mat")
+    );
+
+    const sourceList =
+      allChapters && allChapters.length > 0
+        ? allChapters.filter((ch: any) => {
+            const chMapel = String(ch.mapel || "").toLowerCase().trim();
+            if (!chMapel) return hasMath;
+            return enrolledSubjects.some(
+              (s) => s.includes(chMapel) || chMapel.includes(s)
+            );
+          })
+        : hasMath
+        ? fallbackChapters
+        : [];
+
+    return sourceList.map((ch: any) => {
       const babTitle = ch.judul || `Bab ${ch.urutan}`;
       const babDesc = ch.deskripsi || "Modul ajar Matematika SMP Kelas 8 Fase D";
 
@@ -264,11 +296,11 @@ export default function ClassroomProfileView({
         nilai: null, // Murni null, tidak menampilkan nilai/persentase palsu
       };
     });
-  }, [allChapters, fallbackChapters, scheduledAgendas]);
+  }, [allChapters, fallbackChapters, scheduledAgendas, enrolledClasses]);
 
   // Metrik Ketuntasan Modul dihitung secara real time dari capaian aktual
   const { completedCount, totalCount, averageScore } = useMemo(() => {
-    const total = displayChapters.length || 1;
+    const total = displayChapters.length;
     const completed = displayChapters.filter((c) => c.status === "selesai");
     const count = completed.length;
 
@@ -672,8 +704,10 @@ export default function ClassroomProfileView({
                   {completedCount} / {totalCount} Bab Tuntas
                 </div>
                 <span className="text-[10px] text-slate-500">
-                  {completedCount > 0
+                  {completedCount > 0 && totalCount > 0
                     ? `${Math.round((completedCount / totalCount) * 100)}% Target Semester Ganjil`
+                    : enrolledClasses.length === 0
+                    ? "Belum bergabung ke kelas mana pun"
                     : "Belum ada bab yang tuntas dikerjakan"}
                 </span>
               </div>
@@ -764,19 +798,49 @@ export default function ClassroomProfileView({
               </div>
             </div>
 
-            {/* Rincian Ketuntasan Bab Modul Kerja Matematika Kelas 8 (Real-Time Terintegrasi) */}
+            {/* Rincian Ketuntasan Bab Modul Kerja (Hanya tampil jika siswa sudah mengikuti kelas) */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Daftar Bab & Ketuntasan Modul Ajar
                 </h4>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  Fase D (Kelas 8)
-                </span>
+                {displayChapters.length > 0 && (
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    Kelas {studentClass}
+                  </span>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-1.5">
-                {displayChapters.map((bab, idx) => (
+              {displayChapters.length === 0 ? (
+                <div className="p-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-slate-700">
+                      {enrolledClasses.length === 0
+                        ? "Belum Ada Kelas yang Diikuti"
+                        : "Belum Ada Daftar Bab"}
+                    </p>
+                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
+                      {enrolledClasses.length === 0
+                        ? "Daftar bab dan ketuntasan modul ajar hanya tampil setelah Anda bergabung ke kelas menggunakan kode dari guru."
+                        : "Kelas yang Anda ikuti belum memiliki daftar bab modul ajar."}
+                    </p>
+                  </div>
+                  {enrolledClasses.length === 0 && onOpenJoinClass && (
+                    <button
+                      type="button"
+                      onClick={onOpenJoinClass}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs font-semibold transition cursor-pointer"
+                    >
+                      <span>Gabung ke Kelas</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-1.5">
+                  {displayChapters.map((bab, idx) => (
                   <div
                     key={bab.id || idx}
                     className={`px-3 py-2 rounded-xl border flex items-center justify-between text-xs transition ${
@@ -836,8 +900,9 @@ export default function ClassroomProfileView({
                       </span>
                     </div>
                   </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

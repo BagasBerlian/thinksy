@@ -2391,13 +2391,15 @@ export default function StudentDashboardClient({
             <ClassroomProfileView
               studentName={studentName}
               studentEmail={studentEmail}
-              studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8A"}
+              studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "8A"}
               schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
-              waliKelas={classesData?.[0]?.nama_guru || "Ibu Siti Rahmawati, M.Pd."}
+              waliKelas={enrolledClasses?.[0]?.nama_guru || "-"}
               studentPhoto={studentPhoto}
               learningProgressPercent={learningProgressPercent}
               allChapters={chapters}
               agendasData={agendasState}
+              enrolledClasses={enrolledClasses}
+              onOpenJoinClass={() => setIsJoinClassModalOpen(true)}
               onBackToHome={() => setClassroomView("home")}
               onPhotoUpdated={(newPhoto) => {
                 setProfileState((prev) => ({ ...prev, foto_url: newPhoto }));
