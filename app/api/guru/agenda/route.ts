@@ -13,6 +13,8 @@ import {
   upsertStoredAgenda,
 } from "@/lib/academic-agendas";
 
+export const dynamic = "force-dynamic";
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -115,13 +117,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, agendas });
     }
 
-    // 1. Daftar Classes (per tajuk mata pelajaran / kursus Classroom)
-    const sharedClasses = getAllSharedClasses().map((c) => ({
-      id: c.id,
-      name: c.nama_kelas || c.name,
-      mapel: c.mata_pelajaran || c.mapel,
-      code: c.kode_kelas || c.subjectCode,
-    }));
+    // 1. Daftar Classes (hanya nama mapel tanpa penjabaran kurung)
+    const sharedClasses = getAllSharedClasses().map((c) => {
+      const rawLabel = c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "";
+      const cleanMapel = rawLabel.replace(/\s*\([^)]*\)/g, "").trim() || rawLabel;
+      return {
+        id: c.id,
+        name: cleanMapel,
+        mapel: cleanMapel,
+        code: c.kode_kelas || c.subjectCode,
+      };
+    });
 
     // 2. Daftar Kelas Rombel (8A, 8B, 8C) dari tabel `kelas`
     let availableKelas: { id: string; name: string }[] = [];
@@ -142,21 +148,51 @@ export async function GET(req: Request) {
       console.warn("[GET_AGENDA_KELAS_WARNING]", kErr);
     }
 
-    // 3. Daftar siswa riil dari DB untuk selector target guru
-    let studentsList: { id: string; nama_lengkap: string; nisn?: string | null }[] = [];
+    // 3. Daftar siswa riil dari DB untuk selector target guru (mendukung pencarian nama, NISN, atau ID/UUID parsial)
+    const studentQuery = (searchParams.get("studentQuery") || "").trim().toLowerCase();
+    let studentsList: {
+      id: string;
+      nama_lengkap: string;
+      nisn?: string | null;
+      nama_kelas?: string | null;
+    }[] = [];
     try {
-      const { data: dbStudents } = await supabase
-        .from("profil")
-        .select("id, nama_lengkap, nisn")
-        .eq("peran", "siswa")
-        .order("nama_lengkap", { ascending: true });
+      const [{ data: dbStudents }, { data: anggotaRows }] = await Promise.all([
+        supabase
+          .from("profil")
+          .select("id, nama_lengkap, nisn")
+          .eq("peran", "siswa")
+          .order("nama_lengkap", { ascending: true }),
+        supabase
+          .from("anggota_kelas")
+          .select("siswa_id, kelas:kelas_id ( nama_kelas )"),
+      ]);
+
+      const kelasBySiswa = new Map<string, string>();
+      (anggotaRows || []).forEach((row: any) => {
+        const k = Array.isArray(row.kelas) ? row.kelas[0] : row.kelas;
+        if (row.siswa_id && k?.nama_kelas) {
+          kelasBySiswa.set(String(row.siswa_id), String(k.nama_kelas));
+        }
+      });
 
       if (Array.isArray(dbStudents)) {
-        studentsList = dbStudents.map((s) => ({
-          id: s.id,
+        const mapped = dbStudents.map((s) => ({
+          id: String(s.id),
           nama_lengkap: s.nama_lengkap || "Siswa",
           nisn: s.nisn || null,
+          nama_kelas: kelasBySiswa.get(String(s.id)) || null,
         }));
+
+        studentsList = studentQuery
+          ? mapped.filter(
+              (s) =>
+                s.nama_lengkap.toLowerCase().includes(studentQuery) ||
+                s.id.toLowerCase().includes(studentQuery) ||
+                (s.nisn && s.nisn.toLowerCase().includes(studentQuery)) ||
+                (s.nama_kelas && s.nama_kelas.toLowerCase().includes(studentQuery))
+            )
+          : mapped;
       }
     } catch (stErr) {
       console.warn("[GET_AGENDA_STUDENTS_WARNING]", stErr);

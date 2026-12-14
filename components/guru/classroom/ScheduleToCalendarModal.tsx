@@ -20,6 +20,7 @@ export interface TargetStudentOption {
   id: string;
   nama_lengkap: string;
   nisn?: string | null;
+  nama_kelas?: string | null;
 }
 
 export interface AcademicAgendaItem {
@@ -89,6 +90,12 @@ function formatIndonesianDate(dateStr: string): string {
   }
 }
 
+const formatCleanMapelName = (rawName?: string, rawMapel?: string) => {
+  const base = (rawMapel || rawName || "").trim();
+  const stripped = base.replace(/\s*\([^)]*\)/g, "").trim();
+  return stripped || base;
+};
+
 /**
  * Form modal sederhana dan netral untuk membuat / mengubah jadwal di Kalender Akademik Guru,
  * serta untuk aksi "Agendakan" dari fitur Tugas, Ujian, dan Rilis Materi.
@@ -106,8 +113,11 @@ export function ScheduleAgendaFormModal({
   const { broadcastEvent } = useRealtimeDashboard();
   const todayStr = useMemo(() => getTodayIso(), []);
 
-  const [availableClasses, setAvailableClasses] = useState<TargetClassOption[]>(
-    availableClassesProp
+  const [availableClasses, setAvailableClasses] = useState<TargetClassOption[]>(() =>
+    availableClassesProp.map((c) => {
+      const cleanName = formatCleanMapelName(c.name, c.mapel);
+      return { ...c, name: cleanName, mapel: cleanName };
+    })
   );
   const [availableKelas, setAvailableKelas] = useState<TargetKelasOption[]>(
     availableKelasProp
@@ -115,6 +125,10 @@ export function ScheduleAgendaFormModal({
   const [availableStudents, setAvailableStudents] = useState<TargetStudentOption[]>(
     availableStudentsProp
   );
+  const [searchedStudents, setSearchedStudents] = useState<TargetStudentOption[]>(
+    availableStudentsProp
+  );
+  const [isSearchingStudents, setIsSearchingStudents] = useState(false);
 
   const [judul, setJudul] = useState("");
   const [tanggal, setTanggal] = useState(todayStr);
@@ -172,25 +186,29 @@ export function ScheduleAgendaFormModal({
     }
   }, [isOpen, editingAgenda, defaults, todayStr]);
 
-  // Muat daftar kelas & siswa terbaru dari server saat modal dibuka
+  // Muat daftar kelas & siswa terbaru dari server saat modal dibuka atau saat ada tambah/hapus kelas
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
     async function loadTargets() {
       try {
-        const res = await fetch("/api/guru/agenda?includeTargets=1");
+        const res = await fetch("/api/guru/agenda?includeTargets=1", {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = await res.json();
         if (!active) return;
 
         if (Array.isArray(data.availableClasses)) {
-          setAvailableClasses((prev) => {
-            const byId = new Map<string, TargetClassOption>();
-            availableClassesProp.forEach((c) => byId.set(c.id, c));
-            prev.forEach((c) => byId.set(c.id, c));
-            data.availableClasses.forEach((c: TargetClassOption) => byId.set(c.id, c));
-            return Array.from(byId.values());
-          });
+          const normalized: TargetClassOption[] = data.availableClasses.map(
+            (c: TargetClassOption) => {
+              const cleanName = formatCleanMapelName(c.name, c.mapel);
+              return { ...c, name: cleanName, mapel: cleanName };
+            }
+          );
+          setAvailableClasses(normalized);
+          const validIds = new Set(normalized.map((c) => c.id));
+          setTargetClassIds((prev) => prev.filter((id) => validIds.has(id)));
         }
 
         if (Array.isArray(data.availableKelas)) {
@@ -199,14 +217,55 @@ export function ScheduleAgendaFormModal({
 
         if (Array.isArray(data.availableStudents)) {
           setAvailableStudents(data.availableStudents);
+          setSearchedStudents(data.availableStudents);
         }
       } catch {}
     }
     loadTargets();
+
+    const handleClassesChanged = () => {
+      loadTargets();
+    };
+    window.addEventListener("thinksy_class_created", handleClassesChanged);
+    window.addEventListener("thinksy_class_deleted", handleClassesChanged);
+    window.addEventListener("thinksy_classes_updated", handleClassesChanged);
+    window.addEventListener("thinksy_class_updated", handleClassesChanged);
+
     return () => {
       active = false;
+      window.removeEventListener("thinksy_class_created", handleClassesChanged);
+      window.removeEventListener("thinksy_class_deleted", handleClassesChanged);
+      window.removeEventListener("thinksy_classes_updated", handleClassesChanged);
+      window.removeEventListener("thinksy_class_updated", handleClassesChanged);
     };
-  }, [isOpen, availableClassesProp]);
+  }, [isOpen]);
+
+  // Pencarian siswa langsung ke Supabase berdasarkan nama, NISN, kelas, atau ID siswa
+  const handleSearchStudents = async (queryOverride?: string) => {
+    const q = (queryOverride !== undefined ? queryOverride : studentQuery).trim();
+    setIsSearchingStudents(true);
+    try {
+      const params = new URLSearchParams({ includeTargets: "1" });
+      if (q) params.set("studentQuery", q);
+      const res = await fetch(`/api/guru/agenda?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.availableStudents)) {
+        setSearchedStudents(data.availableStudents);
+        setAvailableStudents((prev) => {
+          const byId = new Map<string, TargetStudentOption>();
+          prev.forEach((s) => byId.set(s.id, s));
+          data.availableStudents.forEach((s: TargetStudentOption) =>
+            byId.set(s.id, s)
+          );
+          return Array.from(byId.values());
+        });
+      }
+    } catch {
+    } finally {
+      setIsSearchingStudents(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -228,11 +287,51 @@ export function ScheduleAgendaFormModal({
     );
   };
 
-  const handleAddManualStudentId = () => {
+  const handleAddManualStudentId = async () => {
     const clean = manualStudentId.trim();
     if (!clean) return;
-    if (!targetStudentIds.includes(clean)) {
-      setTargetStudentIds((prev) => [...prev, clean]);
+    const lower = clean.toLowerCase();
+    let matched = availableStudents.find(
+      (s) =>
+        s.id.toLowerCase() === lower ||
+        (s.nisn && s.nisn.toLowerCase() === lower) ||
+        s.nama_lengkap.toLowerCase() === lower
+    );
+
+    if (!matched) {
+      try {
+        const res = await fetch(
+          `/api/guru/agenda?includeTargets=1&studentQuery=${encodeURIComponent(clean)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.availableStudents) && data.availableStudents.length > 0) {
+            setAvailableStudents((prev) => {
+              const byId = new Map<string, TargetStudentOption>();
+              prev.forEach((s) => byId.set(s.id, s));
+              data.availableStudents.forEach((s: TargetStudentOption) =>
+                byId.set(s.id, s)
+              );
+              return Array.from(byId.values());
+            });
+            matched =
+              data.availableStudents.find(
+                (s: TargetStudentOption) =>
+                  s.id.toLowerCase() === lower ||
+                  (s.nisn && s.nisn.toLowerCase() === lower) ||
+                  s.nama_lengkap.toLowerCase() === lower
+              ) ||
+              (data.availableStudents.length === 1
+                ? data.availableStudents[0]
+                : undefined);
+          }
+        }
+      } catch {}
+    }
+
+    const targetIdToAdd = matched ? matched.id : clean;
+    if (!targetStudentIds.includes(targetIdToAdd)) {
+      setTargetStudentIds((prev) => [...prev, targetIdToAdd]);
     }
     setManualStudentId("");
   };
@@ -569,12 +668,18 @@ export function ScheduleAgendaFormModal({
               )}
 
               {targetType === "student" && (
-                <div className="space-y-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div className="space-y-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
                       value={manualStudentId}
                       onChange={(e) => setManualStudentId(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddManualStudentId();
+                        }
+                      }}
                       placeholder="Masukkan / tempel ID siswa..."
                       className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 font-mono focus:outline-none focus:border-slate-500"
                     />
@@ -597,7 +702,11 @@ export function ScheduleAgendaFormModal({
                             key={sid}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-800 text-[11px] font-medium"
                           >
-                            <span>{st ? st.nama_lengkap : sid}</span>
+                            <span>
+                              {st
+                                ? `${st.nama_lengkap}${st.nama_kelas ? ` (${st.nama_kelas})` : ""}`
+                                : sid}
+                            </span>
                             <button
                               type="button"
                               onClick={() => toggleStudentId(sid)}
@@ -611,55 +720,130 @@ export function ScheduleAgendaFormModal({
                     </div>
                   )}
 
-                  {availableStudents.length > 0 && (
-                    <div className="space-y-1">
-                      <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={studentQuery}
                           onChange={(e) => setStudentQuery(e.target.value)}
-                          placeholder="Cari nama atau ID siswa..."
-                          className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSearchStudents(e.currentTarget.value);
+                            }
+                          }}
+                          placeholder="Cari nama, NISN, atau ID siswa..."
+                          className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-400"
                         />
+                        {studentQuery && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStudentQuery("");
+                              handleSearchStudents("");
+                            }}
+                            title="Hapus kata kunci"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <div className="max-h-28 overflow-y-auto space-y-1">
-                        {availableStudents
-                          .filter((s) => {
-                            const q = studentQuery.trim().toLowerCase();
-                            if (!q) return true;
-                            return (
-                              s.nama_lengkap.toLowerCase().includes(q) ||
-                              s.id.toLowerCase().includes(q)
-                            );
-                          })
-                          .map((s) => {
-                            const picked = targetStudentIds.includes(s.id);
-                            return (
-                              <button
-                                key={s.id}
-                                type="button"
-                                onClick={() => toggleStudentId(s.id)}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
-                                  picked
-                                    ? "bg-slate-900 text-white border-slate-900"
-                                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                      <button
+                        type="button"
+                        onClick={() => handleSearchStudents()}
+                        disabled={isSearchingStudents}
+                        title="Cari siswa dari Supabase"
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer transition shrink-0 inline-flex items-center gap-1.5"
+                      >
+                        {isSearchingStudents ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Search className="w-3.5 h-3.5" />
+                        )}
+                        <span>Cari</span>
+                      </button>
+                    </div>
+
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {(() => {
+                        const q = studentQuery.trim().toLowerCase();
+                        const baseList =
+                          searchedStudents.length > 0 || q
+                            ? searchedStudents
+                            : availableStudents;
+                        const displayed = q
+                          ? baseList.filter(
+                              (s) =>
+                                s.nama_lengkap.toLowerCase().includes(q) ||
+                                s.id.toLowerCase().includes(q) ||
+                                (s.nisn && s.nisn.toLowerCase().includes(q)) ||
+                                (s.nama_kelas && s.nama_kelas.toLowerCase().includes(q))
+                            )
+                          : baseList;
+
+                        if (isSearchingStudents) {
+                          return (
+                            <div className="py-3 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Mencari data siswa di Supabase...</span>
+                            </div>
+                          );
+                        }
+
+                        if (displayed.length === 0) {
+                          return (
+                            <div className="py-3 px-2 text-center text-[11px] text-slate-500 bg-white rounded-lg border border-slate-200">
+                              Siswa tidak ditemukan. Klik tombol cari atau periksa nama/ID siswa.
+                            </div>
+                          );
+                        }
+
+                        return displayed.map((s) => {
+                          const picked = targetStudentIds.includes(s.id);
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => toggleStudentId(s.id)}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                                picked
+                                  ? "bg-slate-900 text-white border-slate-900"
+                                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                {picked && <Check className="w-3 h-3 shrink-0" />}
+                                <span className="truncate font-medium">
+                                  {s.nama_lengkap}
+                                </span>
+                                {s.nama_kelas && (
+                                  <span
+                                    className={`text-[10px] px-1.5 py-0.2 rounded border shrink-0 ${
+                                      picked
+                                        ? "bg-slate-800 border-slate-700 text-slate-200"
+                                        : "bg-slate-100 border-slate-200 text-slate-600"
+                                    }`}
+                                  >
+                                    {s.nama_kelas}
+                                  </span>
+                                )}
+                              </div>
+                              <span
+                                className={`text-[10px] font-mono shrink-0 truncate max-w-[130px] ${
+                                  picked ? "text-slate-300" : "text-slate-400"
                                 }`}
                               >
-                                <span className="truncate">{s.nama_lengkap}</span>
-                                <span
-                                  className={`text-[10px] font-mono shrink-0 truncate max-w-[130px] ${
-                                    picked ? "text-slate-300" : "text-slate-400"
-                                  }`}
-                                >
-                                  {s.id}
-                                </span>
-                              </button>
-                            );
-                          })}
-                      </div>
+                                {s.id}
+                              </span>
+                            </button>
+                          );
+                        });
+                      })()}
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
             </div>

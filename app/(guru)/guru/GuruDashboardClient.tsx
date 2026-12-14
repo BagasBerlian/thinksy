@@ -316,7 +316,8 @@ export default function GuruDashboardClient({
       );
     } catch {}
 
-    // 4. Dispatch custom window event
+    // 4. Dispatch custom window event setelah DELETE server selesai
+    notifyClassUpdated();
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("thinksy_class_deleted", { detail: { classId } })
@@ -473,14 +474,20 @@ export default function GuruDashboardClient({
       localStorage.setItem("thinksy_guru_classes", JSON.stringify(updated));
       // Pastikan kelas baru yang dibuat memiliki daftar bab kosong terlebih dahulu (0 bab)
       localStorage.setItem(`thinksy_class_babs_${newClass.id}`, JSON.stringify([]));
-      notifyClassUpdated();
 
-      // Sinkronkan ke server registry sehingga siswa bisa langsung bergabung dengan token
+      // Sinkronkan ke server registry sehingga siswa bisa langsung bergabung & kalender terbarui
       await fetch("/api/classroom/classes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newClass),
       }).catch((err) => console.warn("[SYNC CREATED CLASS TO SERVER]", err));
+
+      notifyClassUpdated();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("thinksy_class_created", { detail: { classItem: newClass } })
+        );
+      }
 
       // Registrasikan token ke shared storage lokal agar siswa langsung bisa bergabung
       const existingTokens = JSON.parse(

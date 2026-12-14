@@ -50,6 +50,12 @@ const MONTH_NAMES = [
 
 const DAY_LABELS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
+const formatCleanMapelName = (rawName?: string, rawMapel?: string) => {
+  const base = (rawMapel || rawName || "").trim();
+  const stripped = base.replace(/\s*\([^)]*\)/g, "").trim();
+  return stripped || base;
+};
+
 export default function GuruClassroomCalendarView({
   classes = [],
 }: GuruClassroomCalendarViewProps) {
@@ -70,12 +76,18 @@ export default function GuruClassroomCalendarView({
   const [isLoadingAgendas, setIsLoadingAgendas] = useState<boolean>(true);
 
   const [availableClasses, setAvailableClasses] = useState<TargetClassOption[]>(() =>
-    (classes || []).map((c: any) => ({
-      id: c.id,
-      name: c.name || c.nama_kelas || c.mapel || c.id,
-      mapel: c.mapel || c.mata_pelajaran,
-      code: c.subjectCode || c.kode_kelas,
-    }))
+    (classes || []).map((c: any) => {
+      const cleanName = formatCleanMapelName(
+        c.name || c.nama_kelas || c.id,
+        c.mapel || c.mata_pelajaran
+      );
+      return {
+        id: c.id,
+        name: cleanName,
+        mapel: cleanName,
+        code: c.subjectCode || c.kode_kelas,
+      };
+    })
   );
   const [availableKelas, setAvailableKelas] = useState<TargetKelasOption[]>([]);
   const [availableStudents, setAvailableStudents] = useState<TargetStudentOption[]>([]);
@@ -102,7 +114,9 @@ export default function GuruClassroomCalendarView({
     async function loadServerAgendas() {
       setIsLoadingAgendas(true);
       try {
-        const res = await fetch("/api/guru/agenda?includeTargets=1");
+        const res = await fetch("/api/guru/agenda?includeTargets=1", {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = await res.json();
         if (!active) return;
@@ -130,12 +144,12 @@ export default function GuruClassroomCalendarView({
         }
 
         if (Array.isArray(data.availableClasses)) {
-          setAvailableClasses((prev) => {
-            const byId = new Map<string, TargetClassOption>();
-            prev.forEach((c) => byId.set(c.id, c));
-            data.availableClasses.forEach((c: TargetClassOption) => byId.set(c.id, c));
-            return Array.from(byId.values());
-          });
+          setAvailableClasses(
+            data.availableClasses.map((c: TargetClassOption) => {
+              const cleanName = formatCleanMapelName(c.name, c.mapel);
+              return { ...c, name: cleanName, mapel: cleanName };
+            })
+          );
         }
 
         if (Array.isArray(data.availableKelas)) {
@@ -152,10 +166,22 @@ export default function GuruClassroomCalendarView({
       }
     }
     loadServerAgendas();
+
+    const handleClassesChanged = () => {
+      loadServerAgendas();
+    };
+    window.addEventListener("thinksy_class_created", handleClassesChanged);
+    window.addEventListener("thinksy_class_deleted", handleClassesChanged);
+    window.addEventListener("thinksy_classes_updated", handleClassesChanged);
+    window.addEventListener("thinksy_class_updated", handleClassesChanged);
     return () => {
       active = false;
+      window.removeEventListener("thinksy_class_created", handleClassesChanged);
+      window.removeEventListener("thinksy_class_deleted", handleClassesChanged);
+      window.removeEventListener("thinksy_classes_updated", handleClassesChanged);
+      window.removeEventListener("thinksy_class_updated", handleClassesChanged);
     };
-  }, []);
+  }, [classes]);
 
   const formatIndonesianDate = (dateStr: string) => {
     if (!dateStr) return "";
