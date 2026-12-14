@@ -507,52 +507,7 @@ export default async function SiswaDashboardPage() {
       return !isOther;
     });
 
-    const CANONICAL_EXAMS_MAP: Record<string, any> = {
-      "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11": {
-        id: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-        judul: "Ulangan Matematika Semester 1",
-        deskripsi:
-          "Evaluasi formatif komprehensif Matematika Semester 1 mencakup Bab 1 sampai Bab 4 (Pola Bilangan, Bentuk Aljabar, Relasi & Fungsi, Persamaan Garis Lurus).",
-        mapel: "Matematika",
-        tipe: "ulangan" as const,
-        durasi_menit: 60,
-        passing_grade: 75,
-        status: "dipublikasi",
-        token: "MTK-SEM1",
-        bab_id: null,
-      },
-      "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22": {
-        id: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-        judul: "Ulangan Matematika Semester 2",
-        deskripsi:
-          "Evaluasi formatif komprehensif Matematika Semester 2 mencakup Bab 5 sampai Bab 8 (SPLDV, Teorema Pythagoras, Bangun Ruang Sisi Datar, Statistika & Peluang).",
-        mapel: "Matematika",
-        tipe: "ulangan" as const,
-        durasi_menit: 60,
-        passing_grade: 75,
-        status: "dipublikasi",
-        token: "MTK-SEM2",
-        bab_id: null,
-      },
-      "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55": {
-        id: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-        judul: "Ujian Resmi Matematika #1",
-        deskripsi:
-          "Asesmen sumatif resmi terstandar CBT Matematika Kelas 8 (Part 1 - Semester 1) materi Aljabar, Teorema Pythagoras, dan Relasi Fungsi.",
-        mapel: "Matematika",
-        tipe: "ujian" as const,
-        durasi_menit: 90,
-        passing_grade: 75,
-        status: "dipublikasi",
-        token: "MTK-PTS26",
-        bab_id: null,
-      },
-    };
-
     const examSourceMap = new Map<string, any>();
-    Object.values(CANONICAL_EXAMS_MAP).forEach((item) => {
-      examSourceMap.set(item.id, item);
-    });
 
     validMathExams.forEach((u) => {
       const isOfficial =
@@ -560,7 +515,7 @@ export default async function SiswaDashboardPage() {
         u.id === "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55" ||
         /pts|pas|ujian resmi/i.test(u.judul || "");
       const calculatedTipe: "ulangan" | "ujian" = isOfficial ? "ujian" : "ulangan";
-      const judul = isOfficial ? "Ujian Resmi Matematika #1" : u.judul;
+      const judul = u.judul;
 
       examSourceMap.set(u.id, {
         ...u,

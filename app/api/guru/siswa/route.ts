@@ -15,29 +15,7 @@ const CANONICAL_BABS = [
   { id: "b8eebc99-9c0b-4ef8-bb6d-6bb9bd380a88", judul: "Bab 8: Statistika & Peluang", mapel: "Matematika", urutan: 8 },
 ];
 
-const CANONICAL_ULANGAN_LIST = [
-  {
-    id: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-    judul: "Ulangan Matematika Semester 1",
-    mapel: "Matematika",
-    tipe: "ulangan",
-  },
-  {
-    id: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-    judul: "Ulangan Matematika Semester 2",
-    mapel: "Matematika",
-    tipe: "ulangan",
-  },
-];
-
-const CANONICAL_UJIAN_LIST = [
-  {
-    id: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-    judul: "Ujian Resmi Matematika #1",
-    mapel: "Matematika",
-    tipe: "ujian",
-  },
-];
+// Daftar ulangan dan ujian diambil dinamis dari database (tabel `ujian`), bukan hardcoded
 
 // 12 Canonical Roster Siswa Kelas 8 Matematika dengan variasi profil dan status pengerjaan yang realistis
 const DEFAULT_STUDENTS_ROSTER = [
@@ -508,6 +486,50 @@ export async function GET() {
       sesiUjianByStudentMap.set(su.siswa_id, arr);
     });
 
+    // 3b. Fetch daftar ujian & bab real dari database
+    const realUlanganList: Array<{ id: string; judul: string; mapel: string; tipe: string }> = [];
+    const realUjianList: Array<{ id: string; judul: string; mapel: string; tipe: string }> = [];
+    let effectiveBabs = CANONICAL_BABS;
+    try {
+      const { data: dbBabs } = await adminDb
+        .from("bab")
+        .select("id, judul, mapel, urutan, kelas")
+        .ilike("mapel", "%matematika%")
+        .eq("kelas", 8)
+        .order("urutan", { ascending: true });
+      if (dbBabs && dbBabs.length > 0) {
+        effectiveBabs = dbBabs.map((b: any, idx: number) => ({
+          id: b.id,
+          judul: b.judul,
+          mapel: b.mapel || "Matematika",
+          urutan: Number(b.urutan || idx + 1),
+        }));
+      }
+    } catch {}
+    const realStudentIdSet = new Set(rawStudents.map((r: any) => r.id));
+    try {
+      const { data: ujianRows } = await adminDb
+        .from("ujian")
+        .select("id, judul, mapel, tipe")
+        .order("dibuat_pada", { ascending: true });
+      (ujianRows || []).forEach((u: any) => {
+        const m = (u.mapel || "").toLowerCase();
+        const isOther = /ipa|inggris|indonesia|ips|agama|pjok|seni|karakter|literasi|logika/i.test(m) || u.tipe === "simulasi";
+        if (isOther) return;
+        const item = {
+          id: u.id,
+          judul: u.judul,
+          mapel: u.mapel || "Matematika",
+          tipe: u.tipe || "ulangan",
+        };
+        if (u.tipe === "ujian") {
+          realUjianList.push(item);
+        } else {
+          realUlanganList.push(item);
+        }
+      });
+    } catch {}
+
     // 4. Format complete real student assessments
     let classTotalScoreSum = 0;
     let classScoreCount = 0;
@@ -518,22 +540,23 @@ export async function GET() {
       const studentSesi = sesiByStudentMap.get(st.id) || [];
       const studentSesiUjian = sesiUjianByStudentMap.get(st.id) || [];
       const defMock = DEFAULT_STUDENTS_ROSTER[sIdx % DEFAULT_STUDENTS_ROSTER.length];
+      const isRealStudent = realStudentIdSet.has(st.id);
 
       // =========================================================================
-      // KATEGORI 1: KUIS BAB (Hanya Bab 1 s/d Bab 8 Matematika Kelas 8)
+      // KATEGORI 1: KUIS BAB (Sesuai Bab Matematika di database)
       // =========================================================================
       const kuisAssessments: any[] = [];
       let kuisScoreSum = 0;
       let kuisDoneCount = 0;
 
-      CANONICAL_BABS.forEach((b, bIdx) => {
+      effectiveBabs.forEach((b, bIdx) => {
         // Cek sesi real dari Supabase
         const completedSesi = studentSesi.find(
           (s) => s.bab_id === b.id && s.status_sesi === "selesai" && s.skor_akhir !== null
         );
 
-        // Fallback ke profil pengerjaan siswa jika belum ada sesi real
-        const mockScore = defMock?.kuisScores?.[bIdx];
+        // Hanya gunakan fallback skor mock untuk profil simulasi (bukan akun siswa nyata)
+        const mockScore = isRealStudent ? null : defMock?.kuisScores?.[bIdx];
         const isDone = Boolean(completedSesi || (mockScore !== null && mockScore !== undefined));
         const finalScore = completedSesi ? Number(completedSesi.skor_akhir) : (mockScore ?? null);
 
@@ -624,22 +647,21 @@ export async function GET() {
       });
 
       // =========================================================================
-      // KATEGORI 2: ULANGAN (Hanya Semester 1 & Semester 2)
+      // KATEGORI 2: ULANGAN (Sesuai daftar ujian bertipe ulangan di database)
       // =========================================================================
       const ulanganAssessments: any[] = [];
       let ulanganScoreSum = 0;
       let ulanganDoneCount = 0;
 
-      CANONICAL_ULANGAN_LIST.forEach((u, uIdx) => {
+      realUlanganList.forEach((u) => {
         const completedExam = studentSesiUjian.find(
           (su) =>
             (su.ujian_id === u.id || (su.ujian?.judul && su.ujian.judul.toLowerCase().includes(u.judul.toLowerCase()))) &&
             su.status === "selesai"
         );
 
-        const mockScore = uIdx === 0 ? defMock?.ulanganSem1 : defMock?.ulanganSem2;
-        const isDone = Boolean(completedExam || (mockScore !== null && mockScore !== undefined));
-        const finalScore = completedExam ? Number(completedExam.nilai_akhir || 0) : (mockScore ?? null);
+        const isDone = Boolean(completedExam);
+        const finalScore = completedExam ? Number(completedExam.nilai_akhir || 0) : null;
 
         let questionReviews: any[] = [];
         if (completedExam) {
@@ -712,20 +734,19 @@ export async function GET() {
       });
 
       // =========================================================================
-      // KATEGORI 3: UJIAN (Hanya Ujian Resmi Matematika #1)
+      // KATEGORI 3: UJIAN (Sesuai daftar ujian bertipe ujian di database)
       // =========================================================================
       const ujianAssessments: any[] = [];
       let ujianDoneCount = 0;
       let ujianScore = 0;
 
-      CANONICAL_UJIAN_LIST.forEach((u) => {
+      realUjianList.forEach((u) => {
         const studentExam = studentSesiUjian.find(
-          (su) => su.ujian_id === u.id || (su.ujian?.judul && /pts|pas|ujian resmi/i.test(su.ujian.judul))
+          (su) => su.ujian_id === u.id || (su.ujian?.judul && su.ujian.judul.toLowerCase() === u.judul.toLowerCase())
         );
 
-        const mockScore = defMock?.ujianResmi1;
-        const isDone = Boolean(studentExam?.status === "selesai" || (mockScore !== null && mockScore !== undefined));
-        const finalScore = studentExam?.status === "selesai" ? Number(studentExam.nilai_akhir || 0) : (mockScore ?? null);
+        const isDone = Boolean(studentExam?.status === "selesai");
+        const finalScore = studentExam?.status === "selesai" ? Number(studentExam.nilai_akhir || 0) : null;
 
         let questionReviews: any[] = [];
         if (studentExam && studentExam.status === "selesai") {

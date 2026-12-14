@@ -88,52 +88,7 @@ export default async function GuruDaftarUjianPage() {
     statsMap.set(s.ujian_id, cur);
   });
 
-  const CANONICAL_GURU_EXAMS = [
-    {
-      id: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      judul: "Ulangan Matematika Semester 1",
-      deskripsi:
-        "Evaluasi formatif komprehensif Matematika Semester 1 mencakup Bab 1 sampai Bab 4 (Pola Bilangan, Bentuk Aljabar, Relasi & Fungsi, Persamaan Garis Lurus).",
-      mapel: "Matematika",
-      tipe: "ulangan",
-      durasi_menit: 60,
-      passing_grade: 75,
-      status: "dipublikasi",
-    },
-    {
-      id: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-      judul: "Ulangan Matematika Semester 2",
-      deskripsi:
-        "Evaluasi formatif komprehensif Matematika Semester 2 mencakup Bab 5 sampai Bab 8 (SPLDV, Teorema Pythagoras, Bangun Ruang Sisi Datar, Statistika & Peluang).",
-      mapel: "Matematika",
-      tipe: "ulangan",
-      durasi_menit: 60,
-      passing_grade: 75,
-      status: "dipublikasi",
-    },
-    {
-      id: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-      judul: "Ujian Resmi Matematika #1",
-      deskripsi:
-        "Asesmen sumatif resmi terstandar CBT Matematika Kelas 8 (Part 1 - Semester 1) materi Aljabar, Teorema Pythagoras, dan Relasi Fungsi.",
-      mapel: "Matematika",
-      tipe: "ujian",
-      durasi_menit: 90,
-      passing_grade: 75,
-      status: "dipublikasi",
-    },
-  ];
-
   const guruExamsMap = new Map<string, any>();
-  CANONICAL_GURU_EXAMS.forEach((item) => {
-    const localPkg = getExamPackage(item.id);
-    guruExamsMap.set(item.id, {
-      ...item,
-      status: localPkg?.status || item.status,
-      durasi_menit: localPkg?.durasi_menit || item.durasi_menit,
-      passing_grade: localPkg?.passing_grade || item.passing_grade,
-    });
-  });
 
   (rawExams || [])
     .filter((e) => {
@@ -148,7 +103,7 @@ export default async function GuruDaftarUjianPage() {
         e.id === "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55" ||
         /pts|pas|ujian resmi/i.test(e.judul || "");
       const calculatedTipe: "ulangan" | "ujian" = isOfficial ? "ujian" : "ulangan";
-      const judul = isOfficial ? "Ujian Resmi Matematika #1" : e.judul;
+      const judul = e.judul;
       const localPkg = getExamPackage(e.id);
 
       guruExamsMap.set(e.id, {

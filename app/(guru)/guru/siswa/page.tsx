@@ -27,6 +27,8 @@ import {
   Loader2,
   HelpCircle,
   Printer,
+  Unlock,
+  RotateCcw,
 } from "lucide-react";
 
 interface AssessmentItem {
@@ -552,6 +554,32 @@ export default function GuruKelolaSiswaPage() {
   const [reminderToast, setReminderToast] = useState<string | null>(null);
   const [isStudentReportPrintOpen, setIsStudentReportPrintOpen] = useState(false);
 
+  // Teacher Quiz Reset State (Sub-Bab Tema & Ulangan Bab)
+  const [subBabProgressList, setSubBabProgressList] = useState<
+    Array<{
+      materiId: string;
+      materiJudul: string;
+      subBabUrutan: number;
+      babId: string;
+      babJudul: string;
+      babUrutan: number;
+      completedAt: string | null;
+      markedManually: boolean;
+    }>
+  >([]);
+  const [babQuizSessionList, setBabQuizSessionList] = useState<
+    Array<{
+      sesiId: string;
+      babId: string;
+      babJudul: string;
+      skorAkhir: number | null;
+      selesaiPada: string | null;
+      tipeSesi: string;
+    }>
+  >([]);
+  const [isLoadingResetData, setIsLoadingResetData] = useState(false);
+  const [resettingKey, setResettingKey] = useState<string | null>(null);
+
   // Dedicated Question Editor Modal State for Teacher Review
   const [editingModalData, setEditingModalData] = useState<{
     assessment: AssessmentItem;
@@ -681,11 +709,72 @@ export default function GuruKelolaSiswaPage() {
     }
   };
 
+  const loadStudentQuizAccess = async (siswaId: string) => {
+    setIsLoadingResetData(true);
+    try {
+      const res = await fetch(`/api/guru/kuis/reset?siswaId=${encodeURIComponent(siswaId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSubBabProgressList(data.subBabProgress || []);
+        setBabQuizSessionList(data.babQuizSessions || []);
+      }
+    } catch (err) {
+      console.warn("Gagal memuat status akses kuis siswa:", err);
+    } finally {
+      setIsLoadingResetData(false);
+    }
+  };
+
+  const handleTeacherResetQuiz = async (payload: {
+    siswaId: string;
+    scope: "subbab" | "bab_subbabs" | "bab_quiz" | "all_bab";
+    babId?: string;
+    materiId?: string;
+    sesiId?: string;
+    label: string;
+  }) => {
+    const confirmed = window.confirm(
+      `Reset & buka akses ulang "${payload.label}" untuk siswa ini?\n\nSiswa akan bisa mengerjakan ulang dari awal.`
+    );
+    if (!confirmed) return;
+
+    const opKey = `${payload.scope}:${payload.materiId || payload.sesiId || payload.babId}`;
+    setResettingKey(opKey);
+    try {
+      const res = await fetch("/api/guru/kuis/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siswaId: payload.siswaId,
+          scope: payload.scope,
+          babId: payload.babId,
+          materiId: payload.materiId,
+          sesiId: payload.sesiId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Gagal mereset akses kuis.");
+        return;
+      }
+
+      setReminderToast(data.message || "Akses kuis berhasil dibuka ulang untuk siswa.");
+      setTimeout(() => setReminderToast(null), 4000);
+      await loadStudentQuizAccess(payload.siswaId);
+      await fetchStudentData();
+    } catch (err: any) {
+      alert("Gagal mereset akses: " + (err?.message || "Kesalahan jaringan"));
+    } finally {
+      setResettingKey(null);
+    }
+  };
+
   const openStudentReview = (st: StudentItem, category: "kuis" | "ulangan" | "ujian") => {
     setSelectedStudent(st);
     setActiveCategoryTab(category);
     setModalFilter("semua");
     setExpandedAssessmentId(null);
+    loadStudentQuizAccess(st.id);
   };
 
   const fetchStudentData = async () => {
@@ -1202,7 +1291,7 @@ export default function GuruKelolaSiswaPage() {
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>1. Kuis Bab ({selectedStudent.kuisCompletedCount || 0}/8 Selesai)</span>
+                  <span>1. Kuis Bab ({selectedStudent.kuisCompletedCount || 0}/{selectedStudent.kuisTotalCount || 8} Selesai)</span>
                 </button>
 
                 <button
@@ -1296,6 +1385,132 @@ export default function GuruKelolaSiswaPage() {
 
                     {/* Modal Body: Assessment List & Detail Soal */}
                     <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+                      {/* Panel Kontrol Guru: Buka Akses / Reset Kuis Per Tema (Sub-Bab) & Ulangan Bab */}
+                      {activeCategoryTab === "kuis" && (
+                        <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Unlock className="w-4 h-4 text-blue-600" />
+                              <div>
+                                <h5 className="text-xs font-black text-slate-900">
+                                  Kontrol Akses Kuis Per Tema (Sub-Bab) & Ulangan Bab
+                                </h5>
+                                <p className="text-[11px] text-slate-500">
+                                  Tema & ulangan bab yang sudah selesai otomatis terkunci bagi siswa. Guru dapat mereset untuk membuka akses ulang.
+                                </p>
+                              </div>
+                            </div>
+                            {isLoadingResetData && (
+                              <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                            )}
+                          </div>
+
+                          {!isLoadingResetData &&
+                          subBabProgressList.length === 0 &&
+                          babQuizSessionList.length === 0 ? (
+                            <div className="text-xs text-slate-500 bg-white/80 border border-slate-200/80 rounded-xl px-3.5 py-2.5">
+                              Belum ada kuis tema (sub-bab) atau ulangan bab yang terkunci selesai untuk siswa ini.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {subBabProgressList.map((sb) => {
+                                const opKey = `subbab:${sb.materiId}`;
+                                const isResetting = resettingKey === opKey;
+                                return (
+                                  <div
+                                    key={`${sb.babId}-${sb.materiId}`}
+                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                          Tema Selesai • Terkunci
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-slate-500 truncate">
+                                          {sb.babJudul}
+                                        </span>
+                                      </div>
+                                      <div className="text-xs font-bold text-slate-800 mt-0.5 truncate">
+                                        Sub-Bab {sb.subBabUrutan}: {sb.materiJudul}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={isResetting}
+                                      onClick={() =>
+                                        handleTeacherResetQuiz({
+                                          siswaId: selectedStudent.id,
+                                          scope: "subbab",
+                                          babId: sb.babId,
+                                          materiId: sb.materiId,
+                                          label: `${sb.babJudul} - ${sb.materiJudul}`,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold transition shrink-0 cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isResetting ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      )}
+                                      <span>Reset & Buka Akses</span>
+                                    </button>
+                                  </div>
+                                );
+                              })}
+
+                              {babQuizSessionList.map((qs) => {
+                                const opKey = `bab_quiz:${qs.sesiId}`;
+                                const isResetting = resettingKey === opKey;
+                                return (
+                                  <div
+                                    key={qs.sesiId}
+                                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-blue-200 rounded-xl px-3.5 py-2.5"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                                          Ulangan Bab Selesai • Terkunci
+                                        </span>
+                                        {qs.skorAkhir !== null && (
+                                          <span className="text-[11px] font-bold text-emerald-700">
+                                            Skor: {Math.round(qs.skorAkhir)}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-xs font-bold text-slate-800 mt-0.5 truncate">
+                                        {qs.babJudul}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={isResetting}
+                                      onClick={() =>
+                                        handleTeacherResetQuiz({
+                                          siswaId: selectedStudent.id,
+                                          scope: "bab_quiz",
+                                          babId: qs.babId,
+                                          sesiId: qs.sesiId,
+                                          label: `Ulangan ${qs.babJudul}`,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-bold transition shrink-0 cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isResetting ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      ) : (
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      )}
+                                      <span>Reset Ulangan Bab</span>
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {currentCategoryList
                         .filter((a) => {
                           if (modalFilter === "sudah") return a.isDone;
@@ -1380,6 +1595,31 @@ export default function GuruKelolaSiswaPage() {
                                   </div>
 
                                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                                    {a.tipe === "kuis_bab" && !String(a.id).startsWith("mock-") && (
+                                      <button
+                                        type="button"
+                                        disabled={resettingKey === `bab_quiz:${a.id}`}
+                                        onClick={() =>
+                                          handleTeacherResetQuiz({
+                                            siswaId: selectedStudent.id,
+                                            scope: "bab_quiz",
+                                            babId: a.targetId,
+                                            sesiId: a.id,
+                                            label: a.judul,
+                                          })
+                                        }
+                                        className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center gap-1.5 border border-amber-300 shadow-2xs cursor-pointer disabled:opacity-50"
+                                        title="Reset hasil & izinkan siswa mengulang kuis bab ini"
+                                      >
+                                        {resettingKey === `bab_quiz:${a.id}` ? (
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                        )}
+                                        <span>Buka Akses Ulang</span>
+                                      </button>
+                                    )}
+
                                     <Link
                                       href={
                                         a.tipe === "kuis_bab"

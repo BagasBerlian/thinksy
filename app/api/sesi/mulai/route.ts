@@ -62,6 +62,30 @@ export async function POST(req: Request) {
     // Mapping nama jenis sesi ke tipe_sesi database ('latihan', 'kuis' / 'quiz', 'assessment')
     const mappedTipeSesi = jenis === "quiz" ? "kuis" : jenis;
 
+    // Jika ini adalah kuis/ulangan bab dan siswa sudah menyelesaikan bab ini, tolak pembuatan sesi ulang
+    if (mappedTipeSesi === "kuis" && effectiveBabId) {
+      const { data: doneSesi } = await adminDb
+        .from("sesi")
+        .select("id")
+        .eq("siswa_id", user.id)
+        .eq("bab_id", effectiveBabId)
+        .eq("status_sesi", "selesai")
+        .order("selesai_pada", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (doneSesi?.id) {
+        return NextResponse.json(
+          {
+            error: "Ulangan bab ini sudah diselesaikan. Hanya guru yang dapat membuka akses ulang.",
+            alreadyCompleted: true,
+            existingSesiId: doneSesi.id,
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     // 2. Buat sesi di database
     const { data: newSesi, error: insertError } = await adminDb
       .from("sesi")

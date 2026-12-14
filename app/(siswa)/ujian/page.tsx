@@ -208,100 +208,6 @@ export default async function DaftarUjianPage() {
     });
   }
 
-  const p1 = getExamPackage("u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
-  const p2 = getExamPackage("u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22");
-  const p3 = getExamPackage("e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55");
-
-  const CANONICAL_EXAMS_MAP: Record<string, any> = {
-    "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11": {
-      id: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      judul: "Ulangan Matematika Semester 1",
-      deskripsi:
-        "Evaluasi formatif komprehensif Matematika Semester 1 mencakup Bab 1 sampai Bab 4 (Pola Bilangan, Bentuk Aljabar, Relasi & Fungsi, Persamaan Garis Lurus).",
-      mapel: "Matematika",
-      tipe: "ulangan" as const,
-      durasi_menit: p1?.durasi_menit || 60,
-      passing_grade: p1?.passing_grade || 75,
-      status: p1?.status || "dipublikasi",
-      token: p1?.token || "MTK-SEM1",
-      bab_id: null,
-      isKeseluruhanBab: true,
-      isPerBab: false,
-    },
-    "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22": {
-      id: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-      judul: "Ulangan Matematika Semester 2",
-      deskripsi:
-        "Evaluasi formatif komprehensif Matematika Semester 2 mencakup Bab 5 sampai Bab 8 (SPLDV, Teorema Pythagoras, Bangun Ruang Sisi Datar, Statistika & Peluang).",
-      mapel: "Matematika",
-      tipe: "ulangan" as const,
-      durasi_menit: p2?.durasi_menit || 60,
-      passing_grade: p2?.passing_grade || 75,
-      status: p2?.status || "dipublikasi",
-      token: p2?.token || "MTK-SEM2",
-      bab_id: null,
-      isKeseluruhanBab: true,
-      isPerBab: false,
-    },
-    "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55": {
-      id: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-      judul: "Ujian Resmi Matematika #1",
-      deskripsi:
-        "Asesmen sumatif resmi terstandar CBT Matematika Kelas 8 (Part 1 - Semester 1) materi Aljabar, Teorema Pythagoras, dan Relasi Fungsi.",
-      mapel: "Matematika",
-      tipe: "ujian" as const,
-      durasi_menit: p3?.durasi_menit || 90,
-      passing_grade: p3?.passing_grade || 75,
-      status: p3?.status || "dipublikasi",
-      token: p3?.token || "MTK-PTS26",
-      bab_id: null,
-      isKeseluruhanBab: false,
-      isPerBab: false,
-    },
-  };
-
-  // Background sync canonical exams to DB if needed
-  try {
-    adminSupabase
-      .from("ujian")
-      .upsert([
-        {
-          id: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-          judul: "Ulangan Matematika Semester 1",
-          deskripsi: "Evaluasi formatif komprehensif Matematika Semester 1 mencakup Bab 1 sampai Bab 4 (Pola Bilangan, Bentuk Aljabar, Relasi & Fungsi, Persamaan Garis Lurus).",
-          mapel: "Matematika",
-          tipe: "ulangan",
-          durasi_menit: p1?.durasi_menit || 60,
-          passing_grade: p1?.passing_grade || 75,
-          status: p1?.status || "dipublikasi",
-          token: p1?.token || "MTK-SEM1",
-        },
-        {
-          id: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-          judul: "Ulangan Matematika Semester 2",
-          deskripsi: "Evaluasi formatif komprehensif Matematika Semester 2 mencakup Bab 5 sampai Bab 8 (SPLDV, Teorema Pythagoras, Bangun Ruang Sisi Datar, Statistika & Peluang).",
-          mapel: "Matematika",
-          tipe: "ulangan",
-          durasi_menit: p2?.durasi_menit || 60,
-          passing_grade: p2?.passing_grade || 75,
-          status: p2?.status || "dipublikasi",
-          token: p2?.token || "MTK-SEM2",
-        },
-        {
-          id: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-          judul: "Ujian Resmi Matematika #1",
-          deskripsi: "Asesmen sumatif resmi terstandar CBT Matematika Kelas 8 (Part 1 - Semester 1) materi Aljabar, Teorema Pythagoras, dan Relasi Fungsi.",
-          mapel: "Matematika",
-          tipe: "ujian",
-          durasi_menit: p3?.durasi_menit || 90,
-          passing_grade: p3?.passing_grade || 75,
-          status: p3?.status || "dipublikasi",
-          token: p3?.token || "MTK-PTS26",
-        },
-      ])
-      .then(() => {});
-  } catch {}
-
   const filteredMathExams = (rawExams || []).filter((u) => {
     // Jika siswa dihapus/dikeluarkan oleh guru dari ujian ini, sembunyikan kartu
     if (u.deskripsi && user?.id) {
@@ -336,15 +242,9 @@ export default async function DaftarUjianPage() {
     return !isOther;
   });
 
-  // Gabungkan dengan canonical semester exams agar selalu tepat 2 card Ulangan + 1 card Ujian Resmi Matematika #1
   const examMap = new Map<string, any>();
 
-  // Masukkan default canonical terlebih dahulu
-  Object.values(CANONICAL_EXAMS_MAP).forEach((item) => {
-    examMap.set(item.id, item);
-  });
-
-  // Timpa dengan data dari database jika ada
+  // Masukkan data dari database
   filteredMathExams.forEach((u) => {
     const isOfficial =
       u.tipe === "ujian" ||
@@ -352,7 +252,7 @@ export default async function DaftarUjianPage() {
       /pts|pas|ujian resmi/i.test(u.judul || "");
 
     const calculatedTipe: "ulangan" | "ujian" = isOfficial ? "ujian" : "ulangan";
-    const judul = isOfficial ? "Ujian Resmi Matematika #1" : u.judul;
+    const judul = u.judul;
 
     const isPerBab = calculatedTipe === "ulangan" && (Boolean(u.bab_id) || /bab\s*\d+/i.test(u.judul || ""));
     const isKeseluruhanBab = calculatedTipe === "ulangan" && !isPerBab;

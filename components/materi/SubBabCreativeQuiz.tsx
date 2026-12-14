@@ -4,14 +4,12 @@ import React, { useState, useEffect } from "react";
 import {
   Sparkles,
   CheckCircle2,
-  HelpCircle,
   Lightbulb,
-  ArrowRight,
   RotateCcw,
   Check,
   ChevronDown,
   ChevronUp,
-  BookOpen,
+  Lock,
 } from "lucide-react";
 import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
 
@@ -38,8 +36,11 @@ export interface SubBabCreativeQuizProps {
   subBabId: string;
   subBabUrutan: number;
   subBabJudul: string;
+  studentId?: string | null;
   isCompleted?: boolean;
-  onComplete?: () => void;
+  initialSelectedIdx?: number | null;
+  markedManually?: boolean;
+  onComplete?: (selectedIdx?: number | null) => void;
   onAskAiHint?: (prompt: string) => void;
 }
 
@@ -299,57 +300,91 @@ export default function SubBabCreativeQuiz({
   subBabId,
   subBabUrutan,
   subBabJudul,
+  studentId,
   isCompleted = false,
+  initialSelectedIdx = null,
+  markedManually = false,
   onComplete,
   onAskAiHint,
 }: SubBabCreativeQuizProps) {
   const quiz = getCreativeQuizData(babUrutan, subBabUrutan, babJudul, subBabJudul);
+  const storageKey = `thinksy_subbab_quiz_${studentId || "anon"}_${babId}_${subBabId}`;
 
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [isAnswered, setIsAnswered] = useState(false);
-  const [isCorrect, setIsCorrect] = useState(false);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(initialSelectedIdx);
+  const [isAnswered, setIsAnswered] = useState<boolean>(isCompleted);
   const [showHints, setShowHints] = useState(false);
   const [revealedHintCount, setRevealedHintCount] = useState(1);
-  const [solved, setSolved] = useState(isCompleted);
+  const [solved, setSolved] = useState<boolean>(isCompleted);
 
-  // Load status tersimpan dari localStorage
+  // Sinkronkan status kunci dengan props otoritatif dari server (termasuk jika guru mereset progres)
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const key = `thinksy_subbab_quiz_${babId}_${subBabId}`;
-        const saved = localStorage.getItem(key);
-        if (saved === "completed" || isCompleted) {
-          setSolved(true);
-          setIsCorrect(true);
-        }
-      } catch {}
+    if (isCompleted) {
+      setSolved(true);
+      setIsAnswered(true);
+      if (typeof initialSelectedIdx === "number") {
+        setSelectedIdx(initialSelectedIdx);
+      } else if (typeof window !== "undefined") {
+        try {
+          const savedRaw = localStorage.getItem(storageKey);
+          if (savedRaw) {
+            const parsed = JSON.parse(savedRaw);
+            if (typeof parsed?.selectedIdx === "number") {
+              setSelectedIdx(parsed.selectedIdx);
+            }
+          }
+        } catch {}
+      }
+    } else {
+      setSolved(false);
+      setIsAnswered(false);
+      setSelectedIdx(null);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem(storageKey);
+        } catch {}
+      }
     }
-  }, [babId, subBabId, isCompleted]);
+  }, [isCompleted, initialSelectedIdx, storageKey]);
 
   const handleSelectOption = (idx: number) => {
+    // Jika sub-bab sudah ditandai selesai / terkunci, siswa tidak dapat menjawab ulang
+    if (solved) return;
+
     setSelectedIdx(idx);
     const option = quiz.options[idx];
     setIsAnswered(true);
 
     if (option.isCorrect) {
-      setIsCorrect(true);
       setSolved(true);
+      setShowHints(false);
       try {
-        localStorage.setItem(`thinksy_subbab_quiz_${babId}_${subBabId}`, "completed");
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ completed: true, selectedIdx: idx })
+        );
       } catch {}
       if (onComplete) {
-        onComplete();
+        onComplete(idx);
       }
-    } else {
-      setIsCorrect(false);
     }
   };
 
   const handleReset = () => {
+    if (solved) return;
     setSelectedIdx(null);
     setIsAnswered(false);
-    setIsCorrect(false);
   };
+
+  const correctOptionIdx = quiz.options.findIndex((o) => o.isCorrect);
+  const effectiveSelectedIdx =
+    selectedIdx !== null
+      ? selectedIdx
+      : solved && correctOptionIdx >= 0
+      ? correctOptionIdx
+      : null;
+  const isLockedCorrectView =
+    solved &&
+    (effectiveSelectedIdx === null || quiz.options[effectiveSelectedIdx]?.isCorrect);
 
   return (
     <div className="mt-8 pt-6 border-t-2 border-dashed border-blue-200/80 dark:border-slate-800">
@@ -380,8 +415,9 @@ export default function SubBabCreativeQuiz({
           </div>
         </div>
 
-        {/* Section Bantuan: Petunjuk Penalaran Bertahap */}
-        <div className="mb-4">
+        {/* Section Bantuan: Petunjuk Penalaran Bertahap (hanya saat belum selesai) */}
+        {!solved && (
+          <div className="mb-4">
           <button
             type="button"
             onClick={() => setShowHints(!showHints)}
@@ -442,52 +478,71 @@ export default function SubBabCreativeQuiz({
               </div>
             </div>
           )}
-        </div>
+          </div>
+        )}
 
         {/* Pilihan Jawaban Interaktif */}
         <div className="space-y-2.5">
-          <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Pilihlah jawaban yang paling tepat:
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span>
+              {solved
+                ? "Hasil Akhir Jawaban (Terkunci — Hanya Lihat Hasil):"
+                : "Pilihlah jawaban yang paling tepat:"}
+            </span>
+            {solved && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <Lock className="w-3 h-3" />
+                <span>Terkunci</span>
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {quiz.options.map((opt, idx) => {
               const letter = String.fromCharCode(65 + idx);
-              const isThisSelected = selectedIdx === idx;
+              const isThisSelected = effectiveSelectedIdx === idx;
 
-              let btnStyle =
-                "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-slate-700";
+              let btnStyle = solved
+                ? "bg-slate-50/80 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 opacity-75 cursor-not-allowed"
+                : "bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-blue-400 hover:bg-blue-50/40 dark:hover:bg-slate-700 cursor-pointer";
 
               if (isThisSelected) {
                 if (opt.isCorrect) {
-                  btnStyle =
-                    "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-400/30 font-bold";
+                  btnStyle = `bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-400/30 font-bold ${
+                    solved ? "cursor-default" : "cursor-pointer"
+                  }`;
                 } else {
-                  btnStyle =
-                    "bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-900 dark:text-rose-100 ring-2 ring-rose-400/20";
+                  btnStyle = `bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-900 dark:text-rose-100 ring-2 ring-rose-400/20 ${
+                    solved ? "cursor-not-allowed" : "cursor-pointer"
+                  }`;
                 }
-              } else if (isAnswered && opt.isCorrect && solved) {
+              } else if (solved && opt.isCorrect) {
                 btnStyle =
-                  "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-300 text-emerald-800 dark:text-emerald-200";
+                  "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-400 text-emerald-900 dark:text-emerald-200 font-semibold cursor-default";
               }
 
               return (
                 <button
                   key={idx}
                   type="button"
+                  disabled={solved}
                   onClick={() => handleSelectOption(idx)}
-                  className={`p-3 rounded-xl border text-left transition flex items-start gap-2.5 cursor-pointer shadow-2xs ${btnStyle}`}
+                  className={`p-3 rounded-xl border text-left transition flex items-start gap-2.5 shadow-2xs ${btnStyle}`}
                 >
                   <span
                     className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
-                      isThisSelected && opt.isCorrect
+                      (isThisSelected && opt.isCorrect) || (solved && opt.isCorrect)
                         ? "bg-emerald-600 text-white"
                         : isThisSelected && !opt.isCorrect
                         ? "bg-rose-600 text-white"
                         : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
                     }`}
                   >
-                    {isThisSelected && opt.isCorrect ? <Check className="w-3.5 h-3.5" /> : letter}
+                    {(isThisSelected && opt.isCorrect) || (solved && opt.isCorrect) ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      letter
+                    )}
                   </span>
                   <div className="text-xs font-medium leading-snug pt-0.5 flex-1">
                     <MarkdownRenderer content={opt.text} isCompact inline />
@@ -498,49 +553,57 @@ export default function SubBabCreativeQuiz({
           </div>
         </div>
 
-        {/* Umpan Balik / Feedback Terpandu */}
-        {isAnswered && selectedIdx !== null && (
+        {/* Umpan Balik / Hasil Akhir Permanen */}
+        {(solved || (isAnswered && effectiveSelectedIdx !== null)) && (
           <div className="mt-4 animate-in fade-in duration-200">
-            {quiz.options[selectedIdx].isCorrect ? (
+            {isLockedCorrectView ||
+            (effectiveSelectedIdx !== null && quiz.options[effectiveSelectedIdx]?.isCorrect) ? (
               <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-100 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Hebat! Penalaranmu Benar & Tepat!</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>
+                      {markedManually && selectedIdx === null
+                        ? "Hasil Akhir & Pembahasan Tema (Sudah Ditandai Selesai)"
+                        : "Hasil Akhir: Jawaban Benar & Tuntas!"}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/70">
+                    <Lock className="w-3 h-3" />
+                    <span>Terkunci</span>
+                  </span>
                 </div>
                 <div className="leading-relaxed">
                   <MarkdownRenderer content={quiz.explanation} isCompact />
                 </div>
-                <div className="pt-2 flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  <span>✓ Sub-bab ini telah berhasil kamu pahami dengan tuntas.</span>
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="underline hover:text-emerald-900 cursor-pointer"
-                  >
-                    Coba Latihan Lagi
-                  </button>
+                <div className="pt-2 flex items-center justify-between gap-2 flex-wrap text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 border-t border-emerald-200/60 dark:border-emerald-800/50">
+                  <span>
+                    ✓ Tema ini sudah tuntas dan hanya dapat dilihat hasilnya. Hubungi guru apabila perlu membuka akses untuk mengulang.
+                  </span>
                 </div>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-100 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
-                  <Lightbulb className="w-4 h-4 text-amber-600" />
-                  <span>Petunjuk Bimbingan Berpikir:</span>
+              effectiveSelectedIdx !== null && (
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-100 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
+                    <Lightbulb className="w-4 h-4 text-amber-600" />
+                    <span>Petunjuk Bimbingan Berpikir:</span>
+                  </div>
+                  <div className="leading-relaxed">
+                    <MarkdownRenderer content={quiz.options[effectiveSelectedIdx].feedback} isCompact />
+                  </div>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="inline-flex items-center gap-1.5 py-1 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Coba Pikirkan & Pilih Ulang</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="leading-relaxed">
-                  <MarkdownRenderer content={quiz.options[selectedIdx].feedback} isCompact />
-                </div>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 py-1 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition cursor-pointer"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Coba Pikirkan & Pilih Ulang</span>
-                  </button>
-                </div>
-              </div>
+              )
             )}
           </div>
         )}

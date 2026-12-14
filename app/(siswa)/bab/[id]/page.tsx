@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { notFound, redirect } from "next/navigation";
 import DaftarMateriClient from "./DaftarMateriClient";
 import { generateTextbookModules } from "@/lib/curriculum-textbook-engine";
+import { getSubBabQuizMapForStudent } from "@/lib/subbab-quiz-store";
 
 export default async function DetailBabPage({
   params,
@@ -189,6 +190,16 @@ export default async function DetailBabPage({
   let studentName = "Siswa";
   let studentPhoto: string | null = null;
   let namaKelas = `Kelas ${resolvedBab.kelas || 8}`;
+  let initialReadMateriIds: string[] = [];
+  const initialSubBabAnswers: Record<
+    string,
+    { selectedIdx: number | null; markedManually?: boolean }
+  > = {};
+  let completedBabSession: {
+    id: string;
+    skor_akhir: number | null;
+    selesai_pada: string | null;
+  } | null = null;
 
   if (user) {
     // Ambil profil siswa
@@ -243,6 +254,61 @@ export default async function DetailBabPage({
       const answeredSet = new Set(answeredRows?.map((r: any) => r.soal_id));
       answeredCount = answeredSet.size;
     }
+
+    // Ambil progres sub-bab (tema) otoritatif dari database + store lokal
+    const materiIdsInBab = listMateri
+      .map((m: any) => String(m.id))
+      .filter((mid: string) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mid)
+      );
+    const completedIdSet = new Set<string>();
+    if (materiIdsInBab.length > 0) {
+      const { data: pmRows } = await adminSupabase
+        .from("progres_materi")
+        .select("materi_id")
+        .eq("siswa_id", user.id)
+        .eq("selesai", true)
+        .in("materi_id", materiIdsInBab);
+      (pmRows || []).forEach((r: any) => {
+        if (r.materi_id) completedIdSet.add(String(r.materi_id));
+      });
+    }
+
+    const storeMap = getSubBabQuizMapForStudent(user.id, id);
+    Object.entries(storeMap).forEach(([subBabId, rec]) => {
+      if (completedIdSet.has(subBabId) || !/^[0-9a-f]{8}-/i.test(subBabId)) {
+        completedIdSet.add(subBabId);
+        initialSubBabAnswers[subBabId] = {
+          selectedIdx: rec.selectedIdx,
+          markedManually: rec.markedManually,
+        };
+      }
+    });
+    initialReadMateriIds = Array.from(completedIdSet);
+
+    // Cek apakah siswa sudah menyelesaikan Ulangan Harian Bab (sesi status_sesi = 'selesai')
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      const { data: doneSesi } = await adminSupabase
+        .from("sesi")
+        .select("id, skor_akhir, selesai_pada")
+        .eq("siswa_id", user.id)
+        .eq("bab_id", id)
+        .eq("status_sesi", "selesai")
+        .order("selesai_pada", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (doneSesi?.id) {
+        completedBabSession = {
+          id: doneSesi.id,
+          skor_akhir:
+            doneSesi.skor_akhir !== null && doneSesi.skor_akhir !== undefined
+              ? Number(doneSesi.skor_akhir)
+              : null,
+          selesai_pada: doneSesi.selesai_pada || null,
+        };
+      }
+    }
   }
 
   const chapterProgressPercent = totalSoalCount > 0
@@ -258,6 +324,7 @@ export default async function DetailBabPage({
       mapel={resolvedBab.mapel || "Matematika"}
       kelas={resolvedBab.kelas || 8}
       namaKelas={namaKelas}
+      studentId={user?.id || null}
       studentName={studentName}
       studentPhoto={studentPhoto}
       listMateri={listMateri}
@@ -266,6 +333,9 @@ export default async function DetailBabPage({
       chapterProgressPercent={chapterProgressPercent}
       answeredCount={answeredCount}
       totalSoalCount={totalSoalCount}
+      initialReadMateriIds={initialReadMateriIds}
+      initialSubBabAnswers={initialSubBabAnswers}
+      completedBabSession={completedBabSession}
     />
   );
 }

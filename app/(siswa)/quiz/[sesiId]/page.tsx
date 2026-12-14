@@ -138,6 +138,22 @@ export default async function QuizPage({
         redirect(`/quiz/${newSesi.id}?mode=${mode || "inclass"}&babId=${targetIpaKey}`);
       }
     } else if (effectiveBabId) {
+      // Cek jika siswa sudah menyelesaikan kuis/ulangan bab ini -> langsung arahkan ke hasil akhir
+      // (kecuali jika guru telah mereset sesi siswa tersebut)
+      const { data: existingDone } = await adminDb
+        .from("sesi")
+        .select("id")
+        .eq("siswa_id", user.id)
+        .eq("bab_id", effectiveBabId)
+        .eq("status_sesi", "selesai")
+        .order("selesai_pada", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingDone?.id) {
+        redirect(`/hasil/${existingDone.id}`);
+      }
+
       const { data: existingActive } = await adminDb
         .from("sesi")
         .select("id, siswa_id, bab_id, status_sesi, batas_menit, mulai_pada")

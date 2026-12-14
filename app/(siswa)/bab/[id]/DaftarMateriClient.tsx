@@ -56,6 +56,7 @@ export interface DaftarMateriClientProps {
   mapel?: string;
   kelas?: number;
   namaKelas?: string;
+  studentId?: string | null;
   studentName?: string;
   studentPhoto?: string | null;
   listMateri: MateriItem[];
@@ -64,6 +65,16 @@ export interface DaftarMateriClientProps {
   chapterProgressPercent?: number;
   answeredCount?: number;
   totalSoalCount?: number;
+  initialReadMateriIds?: string[];
+  initialSubBabAnswers?: Record<
+    string,
+    { selectedIdx: number | null; markedManually?: boolean }
+  >;
+  completedBabSession?: {
+    id: string;
+    skor_akhir: number | null;
+    selesai_pada: string | null;
+  } | null;
 }
 
 type ReadingTheme = "light" | "sepia" | "dark";
@@ -167,6 +178,7 @@ export default function DaftarMateriClient({
   mapel = "Matematika",
   kelas = 8,
   namaKelas,
+  studentId = null,
   studentName = "Siswa",
   studentPhoto = null,
   listMateri = [],
@@ -175,6 +187,9 @@ export default function DaftarMateriClient({
   chapterProgressPercent = 0,
   answeredCount = 0,
   totalSoalCount = 0,
+  initialReadMateriIds = [],
+  initialSubBabAnswers = {},
+  completedBabSession = null,
 }: DaftarMateriClientProps) {
   const displayKelas = namaKelas || (typeof kelas === "string" ? kelas : `Kelas ${kelas}`);
 
@@ -299,11 +314,16 @@ export default function DaftarMateriClient({
         updatedAt: new Date().toISOString(),
       };
       try {
-        localStorage.setItem("thinksy_last_activity", JSON.stringify(activity));
+        if (studentId) {
+          localStorage.setItem(
+            `thinksy_last_activity_${studentId}`,
+            JSON.stringify(activity)
+          );
+        }
         window.dispatchEvent(new CustomEvent("thinksy_activity_update", { detail: activity }));
       } catch {}
     }
-  }, [babId, effectiveJudulBab, mapel]);
+  }, [babId, effectiveJudulBab, mapel, studentId]);
 
   // View Modes:
   // "pdf" -> Long-form continuous textbook / PDF reading document
@@ -497,11 +517,15 @@ export default function DaftarMateriClient({
   const [selectionPosition, setSelectionPosition] = useState<{ x: number; y: number } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Supabase & Local Reading Progress State (Persistent)
+  // Supabase & Local Reading Progress State (Persistent & Server-Authoritative)
+  const scopedProgressKey = `thinksy_read_materi_${studentId || "anon"}_${babId}`;
   const [readMateriIds, setReadMateriIds] = useState<Set<string>>(() => {
-    if (typeof window !== "undefined") {
+    if (Array.isArray(initialReadMateriIds) && initialReadMateriIds.length > 0) {
+      return new Set<string>(initialReadMateriIds.map(String));
+    }
+    if (!studentId && typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem(`thinksy_read_materi_${babId}`);
+        const stored = localStorage.getItem(scopedProgressKey);
         if (stored) {
           const arr = JSON.parse(stored);
           if (Array.isArray(arr) && arr.length > 0) {
@@ -512,61 +536,71 @@ export default function DaftarMateriClient({
     }
     return new Set<string>();
   });
+  const [subBabAnswersMap, setSubBabAnswersMap] = useState<
+    Record<string, { selectedIdx: number | null; markedManually?: boolean }>
+  >(initialSubBabAnswers || {});
   const [markingMateriId, setMarkingMateriId] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadProgress() {
-      const localSet = new Set<string>();
-      // 1. Muat dari local storage
-      try {
-        const stored = localStorage.getItem(`thinksy_read_materi_${babId}`);
-        if (stored) {
-          const arr = JSON.parse(stored);
-          if (Array.isArray(arr)) {
-            arr.forEach((id: string) => localSet.add(String(id)));
-          }
-        }
-      } catch {}
-
-      // 2. Muat dan gabungkan dari API
       try {
         const res = await fetch(`/api/siswa/materi/progress?babId=${babId}`);
         if (res.ok) {
           const data = await res.json();
+          const serverSet = new Set<string>();
           (data.progress || []).forEach((p: any) => {
-            if (p.materi_id) localSet.add(String(p.materi_id));
+            if (p.materi_id && p.selesai !== false) {
+              serverSet.add(String(p.materi_id));
+            }
           });
+          setReadMateriIds(serverSet);
+          if (data.quizAnswers && typeof data.quizAnswers === "object") {
+            setSubBabAnswersMap(data.quizAnswers);
+          }
+          try {
+            localStorage.setItem(
+              scopedProgressKey,
+              JSON.stringify(Array.from(serverSet))
+            );
+          } catch {}
         }
       } catch {}
-
-      if (localSet.size > 0) {
-        setReadMateriIds(localSet);
-        try {
-          localStorage.setItem(`thinksy_read_materi_${babId}`, JSON.stringify(Array.from(localSet)));
-        } catch {}
-      }
     }
     loadProgress();
-  }, [babId]);
+  }, [babId, scopedProgressKey]);
 
-  const handleMarkComplete = async (materiId: string) => {
+  const handleMarkComplete = async (
+    materiId: string,
+    selectedIdx?: number | null
+  ) => {
     const strMateriId = String(materiId);
+    if (readMateriIds.has(strMateriId)) return;
+
+    const hasChosenIdx = typeof selectedIdx === "number";
+    const markedManually = !hasChosenIdx;
+
     setMarkingMateriId(strMateriId);
 
-    // 1. Langsung optimistically update UI & localStorage
+    // 1. Langsung optimistically update UI & user-scoped localStorage
     setReadMateriIds((prev) => {
       const next = new Set(prev);
       next.add(strMateriId);
       try {
-        localStorage.setItem(`thinksy_read_materi_${babId}`, JSON.stringify(Array.from(next)));
-        const allStored = JSON.parse(localStorage.getItem("thinksy_read_materi_all") || "[]");
-        if (!allStored.includes(strMateriId)) {
-          allStored.push(strMateriId);
-          localStorage.setItem("thinksy_read_materi_all", JSON.stringify(allStored));
-        }
+        localStorage.setItem(
+          scopedProgressKey,
+          JSON.stringify(Array.from(next))
+        );
       } catch {}
       return next;
     });
+
+    setSubBabAnswersMap((prev) => ({
+      ...prev,
+      [strMateriId]: {
+        selectedIdx: hasChosenIdx ? selectedIdx : null,
+        markedManually,
+      },
+    }));
 
     showToast("Sub-bab berhasil diselesaikan! 🎯 (+5 Poin)");
 
@@ -584,7 +618,13 @@ export default function DaftarMateriClient({
       await fetch("/api/siswa/materi/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ babId, materiId: strMateriId, status: "selesai" }),
+        body: JSON.stringify({
+          babId,
+          materiId: strMateriId,
+          status: "selesai",
+          selectedIdx: hasChosenIdx ? selectedIdx : null,
+          markedManually,
+        }),
       });
     } catch (err) {
       console.warn("[PROGRESS API ERROR]", err);
@@ -1076,8 +1116,15 @@ export default function DaftarMateriClient({
                       subBabId={mod.id}
                       subBabUrutan={idx + 1}
                       subBabJudul={mod.judul}
+                      studentId={studentId}
                       isCompleted={readMateriIds.has(String(mod.id)) || readMateriIds.has(mod.id)}
-                      onComplete={() => handleMarkComplete(mod.id)}
+                      initialSelectedIdx={
+                        subBabAnswersMap[String(mod.id)]?.selectedIdx ?? null
+                      }
+                      markedManually={Boolean(
+                        subBabAnswersMap[String(mod.id)]?.markedManually
+                      )}
+                      onComplete={(selIdx) => handleMarkComplete(mod.id, selIdx)}
                       onAskAiHint={(prompt) => {
                         setAiPrompt(prompt);
                         setIsAiOpen(true);
@@ -1175,15 +1222,36 @@ export default function DaftarMateriClient({
                   </div>
                 </div>
 
-                {/* HANYA 1 BUTTON SESUAI PERINTAH */}
-                <div className="shrink-0 w-full md:w-auto">
-                  <Link
-                    href={`/quiz/${babId}?mode=inclass&babId=${babId}`}
-                    className="w-full md:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition active:scale-98 cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>Mulai Ulangan Bab (15 Soal) →</span>
-                  </Link>
+                {/* HANYA 1 BUTTON SESUAI STATUS PENGERJAAN */}
+                <div className="shrink-0 w-full md:w-auto flex flex-col items-stretch md:items-end gap-1.5">
+                  {completedBabSession?.id ? (
+                    <>
+                      <Link
+                        href={`/hasil/${completedBabSession.id}`}
+                        className="w-full md:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition active:scale-98 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-100" />
+                        <span>
+                          Lihat Hasil Akhir Ulangan Bab
+                          {completedBabSession.skor_akhir !== null
+                            ? ` (Skor: ${Math.round(completedBabSession.skor_akhir)})`
+                            : ""}{" "}
+                          →
+                        </span>
+                      </Link>
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        ✓ Sudah selesai • Hanya guru yang dapat membuka akses ulang
+                      </span>
+                    </>
+                  ) : (
+                    <Link
+                      href={`/quiz/${babId}?mode=inclass&babId=${babId}`}
+                      className="w-full md:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition active:scale-98 cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-300" />
+                      <span>Mulai Ulangan Bab (15 Soal) →</span>
+                    </Link>
+                  )}
                 </div>
               </div>
           </div>
@@ -1617,11 +1685,19 @@ export default function DaftarMateriClient({
               </button>
 
               <Link
-                href={`/quiz/${babId}?mode=inclass&babId=${babId}`}
+                href={
+                  completedBabSession?.id
+                    ? `/hasil/${completedBabSession.id}`
+                    : `/quiz/${babId}?mode=inclass&babId=${babId}`
+                }
                 className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-md transition"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                <span>Mulai Ulangan Bab (15 Soal)</span>
+                <span>
+                  {completedBabSession?.id
+                    ? "Lihat Hasil Akhir Ulangan Bab"
+                    : "Mulai Ulangan Bab (15 Soal)"}
+                </span>
               </Link>
             </div>
           </div>
