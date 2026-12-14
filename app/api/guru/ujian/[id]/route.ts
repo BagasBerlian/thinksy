@@ -7,6 +7,7 @@ import path from "path";
 import {
   getExamPackage,
   saveExamPackage,
+  deleteExamPackage,
   updateSingleQuestionInExam,
   ExamPackage,
   ExamQuestion,
@@ -355,52 +356,92 @@ export async function DELETE(
     const auth = await requireApiAuth(STAFF_ROLES);
     if (auth.response) return auth.response;
 
-    const supabase = await createClient();
     const adminSupabase = createAdminClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id: ujianId } = await params;
     if (!ujianId) {
       return NextResponse.json({ error: "ID Ujian wajib diisi" }, { status: 400 });
     }
 
-    // 1. Bersihkan seluruh jawaban_ujian & sesi_ujian terlebih dahulu
-    const { data: sesiList } = await adminSupabase
-      .from("sesi_ujian")
-      .select("id")
-      .eq("ujian_id", ujianId);
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        ujianId
+      );
 
-    const sesiIds = (sesiList || []).map((s) => s.id);
-    if (sesiIds.length > 0) {
-      await adminSupabase.from("jawaban_ujian").delete().in("sesi_id", sesiIds);
-      await adminSupabase.from("sesi_ujian").delete().eq("ujian_id", ujianId);
+    if (isUuid) {
+      // 1. Bersihkan seluruh jawaban_ujian & sesi_ujian terlebih dahulu
+      const { data: sesiList, error: sesiErr } = await adminSupabase
+        .from("sesi_ujian")
+        .select("id")
+        .eq("ujian_id", ujianId);
+
+      if (sesiErr) {
+        return NextResponse.json(
+          { error: "Gagal memuat sesi ujian terkait: " + sesiErr.message },
+          { status: 500 }
+        );
+      }
+
+      const sesiIds = (sesiList || []).map((s) => s.id);
+      if (sesiIds.length > 0) {
+        const { error: jwbErr } = await adminSupabase
+          .from("jawaban_ujian")
+          .delete()
+          .in("sesi_id", sesiIds);
+        if (jwbErr) {
+          return NextResponse.json(
+            { error: "Gagal menghapus jawaban siswa: " + jwbErr.message },
+            { status: 500 }
+          );
+        }
+
+        const { error: delSesiErr } = await adminSupabase
+          .from("sesi_ujian")
+          .delete()
+          .eq("ujian_id", ujianId);
+        if (delSesiErr) {
+          return NextResponse.json(
+            { error: "Gagal menghapus sesi ujian: " + delSesiErr.message },
+            { status: 500 }
+          );
+        }
+      }
+
+      // 2. Bersihkan ujian_soal
+      const { error: usErr } = await adminSupabase
+        .from("ujian_soal")
+        .delete()
+        .eq("ujian_id", ujianId);
+      if (usErr) {
+        return NextResponse.json(
+          { error: "Gagal menghapus relasi soal ujian: " + usErr.message },
+          { status: 500 }
+        );
+      }
+
+      // 3. Hapus ujian master dari Supabase
+      const { error: delErr } = await adminSupabase
+        .from("ujian")
+        .delete()
+        .eq("id", ujianId);
+      if (delErr) {
+        return NextResponse.json(
+          { error: "Gagal menghapus ujian dari database: " + delErr.message },
+          { status: 500 }
+        );
+      }
     }
 
-    // 2. Bersihkan ujian_soal
-    await adminSupabase.from("ujian_soal").delete().eq("ujian_id", ujianId);
-
-    // 3. Hapus ujian master
-    const { error: delErr } = await adminSupabase
-      .from("ujian")
-      .delete()
-      .eq("id", ujianId);
-
-    // Catat ID ke daftar deleted_ujian agar kartu ujian (termasuk kanonikal) terhapus permanen
+    // 4. Hapus dari store lokal & catat di daftar deleted_ujian
+    deleteExamPackage(ujianId);
     addDeletedUjianId(ujianId);
 
     return NextResponse.json({
       success: true,
+      id: ujianId,
       message: "Ujian berhasil dihapus.",
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err?.message || "Gagal menghapus ujian" }, { status: 500 });
   }
 }
 

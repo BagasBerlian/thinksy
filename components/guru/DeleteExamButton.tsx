@@ -25,13 +25,22 @@ export default function DeleteExamButton({
       setIsDeleting(true);
       setErrorMessage(null);
 
-      const res = await fetch(`/api/guru/ujian/${ujianId}`, {
+      const res = await fetch(`/api/guru/ujian/${encodeURIComponent(ujianId)}`, {
         method: "DELETE",
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = {};
+      }
+
       if (!res.ok) {
-        setErrorMessage(data.error || "Gagal menghapus kartu ujian.");
+        setErrorMessage(
+          data.error || `Gagal menghapus kartu ujian (HTTP ${res.status}).`
+        );
         return;
       }
 

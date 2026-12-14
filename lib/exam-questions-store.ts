@@ -93,6 +93,21 @@ export function saveExamPackage(examData: ExamPackage): boolean {
   }
 }
 
+export function deleteExamPackage(examId: string): boolean {
+  ensureStoreFile();
+  try {
+    const all = getAllExamPackages();
+    if (all[examId]) {
+      delete all[examId];
+      fs.writeFileSync(STORE_FILE, JSON.stringify(all, null, 2), "utf8");
+    }
+    return true;
+  } catch (err) {
+    console.error("[EXAM STORE] Gagal menghapus exam package:", err);
+    return false;
+  }
+}
+
 export function updateSingleQuestionInExam(
   examId: string,
   questionId: string,
