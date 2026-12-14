@@ -32,22 +32,32 @@ interface ClassroomTodoViewProps {
   onClaimMission?: (id: string) => void;
   examsData: UjianItem[];
   lastActivity?: LastActivityItem | null;
+  enrolledClasses?: any[];
+  onOpenJoinClass?: () => void;
   onBackToHome: () => void;
 }
 
 export default function ClassroomTodoView({
   examsData,
   lastActivity,
+  enrolledClasses = [],
+  onOpenJoinClass,
   onBackToHome,
 }: ClassroomTodoViewProps) {
   const { t } = useLanguage();
   const [filterTab, setFilterTab] = useState<"assigned" | "missing" | "done">("assigned");
+  const hasEnrolledClasses = Array.isArray(enrolledClasses) && enrolledClasses.length > 0;
 
-  const activeExams = examsData.filter(
-    (e) => e.status === "dipublikasi" && e.sessionStatus !== "selesai"
-  );
-  const finishedExams = examsData.filter((e) => e.sessionStatus === "selesai");
-  const assignedCount = activeExams.length + (lastActivity ? 1 : 0);
+  const activeExams = hasEnrolledClasses
+    ? examsData.filter(
+        (e) => e.status === "dipublikasi" && e.sessionStatus !== "selesai"
+      )
+    : [];
+  const finishedExams = hasEnrolledClasses
+    ? examsData.filter((e) => e.sessionStatus === "selesai")
+    : [];
+  const visibleActivity = hasEnrolledClasses ? lastActivity : null;
+  const assignedCount = activeExams.length + (visibleActivity ? 1 : 0);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -64,7 +74,7 @@ export default function ClassroomTodoView({
             {t.assignmentsAndTasks}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {t.todoSubtitle}
+            Kelola seluruh penugasan, materi terakhir, dan jadwal asesmen dari kelas yang Anda ikuti.
           </p>
         </div>
 
@@ -94,10 +104,33 @@ export default function ClassroomTodoView({
       </div>
 
       {/* Content based on tab */}
-      {filterTab === "assigned" && (
+      {!hasEnrolledClasses ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-10 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+            <BookOpen className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="text-base font-bold text-slate-800">
+              Belum Ada Kelas yang Diikuti
+            </h3>
+            <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+              Daftar tugas, kuis, ulangan, dan ujian hanya muncul setelah Anda bergabung ke kelas menggunakan kode dari guru.
+            </p>
+          </div>
+          {onOpenJoinClass && (
+            <button
+              type="button"
+              onClick={onOpenJoinClass}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+            >
+              <span>Gabung ke Kelas</span>
+            </button>
+          )}
+        </div>
+      ) : filterTab === "assigned" && (
         <div className="space-y-6">
           {/* Section 0: Lanjutkan Pembelajaran Terakhir (Integrasi Bab/Kuis Terakhir) */}
-          {lastActivity && (
+          {visibleActivity && (
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-blue-600" />
@@ -112,25 +145,25 @@ export default function ClassroomTodoView({
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">
-                        {lastActivity.type === "quiz" ? t.continueQuiz : t.continueLearning}
+                        {visibleActivity.type === "quiz" ? t.continueQuiz : t.continueLearning}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-200/70">
-                        {lastActivity.mapel || "Matematika"}
+                        {visibleActivity.mapel || "Kelas"}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[10px] border border-amber-200/70">
                         {t.inProgress}
                       </span>
                     </div>
                     <div className="text-sm sm:text-base font-black text-[#0F172A]">
-                      {lastActivity.judul}
+                      {visibleActivity.judul}
                     </div>
                   </div>
                 </div>
                 <Link
-                  href={lastActivity.link || (lastActivity.id ? `/bab/${lastActivity.id}` : "/dashboard")}
+                  href={visibleActivity.link || (visibleActivity.id ? `/bab/${visibleActivity.id}` : "/dashboard")}
                   className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs cursor-pointer hover:scale-105 shrink-0 self-end sm:self-center"
                 >
-                  <span>{lastActivity.type === "quiz" ? t.continueQuiz : t.continueLearning}</span>
+                  <span>{visibleActivity.type === "quiz" ? t.continueQuiz : t.continueLearning}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -255,7 +288,7 @@ export default function ClassroomTodoView({
         </div>
       )}
 
-      {filterTab === "done" && (
+      {hasEnrolledClasses && filterTab === "done" && (
         <div className="space-y-3">
           <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">
             {t.completedTasks}

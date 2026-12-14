@@ -642,6 +642,22 @@ export default async function SiswaDashboardPage() {
     getStudentJoinedClasses(user.id) as ClassroomCardItem[]
   );
 
+  const enrolledSubjectLabels = classesData
+    .map((c) => (c.mata_pelajaran || c.nama_kelas || "").toLowerCase().trim())
+    .filter(Boolean);
+
+  // Hanya tampilkan exams dari kelas yang diikuti oleh siswa ini
+  const filteredExamsData =
+    classesData.length === 0
+      ? []
+      : examsData.filter((ex: any) => {
+          const exMapel = (ex.mapel || "").toLowerCase().trim();
+          if (!exMapel) return true;
+          return enrolledSubjectLabels.some(
+            (s) => s.includes(exMapel) || exMapel.includes(s)
+          );
+        });
+
   // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, kelas yang diikuti, atau ID siswa ini
   const agendasData = filterAgendasForStudent(
     mergeDbAndStoredAgendas(dbAgendas || []),
@@ -658,7 +674,7 @@ export default async function SiswaDashboardPage() {
         chapters={chaptersWithProgress}
         peerStudents={peerStudents}
         agendasData={agendasData}
-        examsData={examsData}
+        examsData={filteredExamsData}
         completedQuizCount={completedQuizCount}
         answeredSoalCount={answeredSoalCount}
         totalSoalCount={totalSoalCount}

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { getExamPackage } from "@/lib/exam-questions-store";
+import { getStudentJoinedClasses } from "@/lib/student-enrollments";
 import DaftarUjianClient from "./DaftarUjianClient";
 
 export default async function DaftarUjianPage() {
@@ -413,6 +414,33 @@ export default async function DaftarUjianPage() {
     };
   });
 
+  const joinedClasses = getStudentJoinedClasses(user.id);
+  const enrolledSubjects = joinedClasses
+    .map((c) => (c.mata_pelajaran || c.nama_kelas || "").toLowerCase().trim())
+    .filter(Boolean);
+
+  const visibleExams =
+    joinedClasses.length === 0
+      ? []
+      : exams.filter((ex) => {
+          const exMapel = (ex.mapel || "").toLowerCase().trim();
+          if (!exMapel) return true;
+          return enrolledSubjects.some(
+            (s) => s.includes(exMapel) || exMapel.includes(s)
+          );
+        });
+
+  const visibleBabs =
+    joinedClasses.length === 0
+      ? []
+      : (listBab || []).filter((b: any) => {
+          const bMapel = (b.mapel || "").toLowerCase().trim();
+          if (!bMapel) return enrolledSubjects.some((s) => s.includes("mat"));
+          return enrolledSubjects.some(
+            (s) => s.includes(bMapel) || bMapel.includes(s)
+          );
+        });
+
   return (
     <DaftarUjianClient
       userProfile={{
@@ -435,8 +463,8 @@ export default async function DaftarUjianPage() {
         foto_url: profil?.foto_url || null,
       }}
       sekolahData={sekolahData}
-      exams={exams}
-      chapters={listBab || []}
+      exams={visibleExams}
+      chapters={visibleBabs}
     />
   );
 }

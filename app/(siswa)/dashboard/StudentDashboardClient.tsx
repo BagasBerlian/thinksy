@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
 import {
@@ -441,42 +441,37 @@ export default function StudentDashboardClient({
   const [mockTime, setMockTime] = useState<string | null>(null);
   const [isDevMenuOpen, setIsDevMenuOpen] = useState(false);
 
-  // Dynamic Last Activity (Chapter or Quiz) synced with localStorage
-  const [lastActivity, setLastActivity] = useState<LastActivityItem | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("thinksy_last_activity");
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    if (chapters && chapters.length > 0) {
-      return {
-        type: "bab",
-        id: chapters[0].id,
-        judul: chapters[0].judul,
-        mapel: chapters[0].mapel || "Matematika",
-        link: `/bab/${chapters[0].id}`,
-      };
-    }
-    return {
-      type: "bab",
-      id: "bab-1",
-      judul: "Bab 1: Bilangan Berpangkat & Bentuk Akar",
-      mapel: "Matematika",
-      link: "/bab/bab-1",
-    };
-  });
+  // Dynamic Last Activity (Chapter or Quiz) scoped per user & only active when enrolled in matching class
+  const lastActivityStorageKey = userProfile?.id
+    ? `thinksy_last_activity_${userProfile.id}`
+    : null;
+  const [lastActivity, setLastActivity] = useState<LastActivityItem | null>(null);
 
   useEffect(() => {
+    try {
+      localStorage.removeItem("thinksy_last_activity");
+      if (lastActivityStorageKey) {
+        const saved = localStorage.getItem(lastActivityStorageKey);
+        if (saved) {
+          setLastActivity(JSON.parse(saved));
+        }
+      }
+    } catch {}
+
     const handleActivitySync = (e?: any) => {
       try {
         if (e?.detail) {
           setLastActivity(e.detail);
+          if (lastActivityStorageKey) {
+            localStorage.setItem(lastActivityStorageKey, JSON.stringify(e.detail));
+          }
           return;
         }
-        const saved = localStorage.getItem("thinksy_last_activity");
-        if (saved) {
-          setLastActivity(JSON.parse(saved));
+        if (lastActivityStorageKey) {
+          const saved = localStorage.getItem(lastActivityStorageKey);
+          if (saved) {
+            setLastActivity(JSON.parse(saved));
+          }
         }
       } catch {}
     };
@@ -487,7 +482,7 @@ export default function StudentDashboardClient({
       window.removeEventListener("thinksy_activity_update", handleActivitySync);
       window.removeEventListener("storage", handleActivitySync);
     };
-  }, []);
+  }, [lastActivityStorageKey]);
 
   // Read searchParams for direct tab linking
   const searchParams = useSearchParams();
@@ -1080,11 +1075,55 @@ export default function StudentDashboardClient({
   );
   const [leaderboardList, setLeaderboardList] = useState<LeaderboardStudent[]>([]);
   const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
+  // Exams & Last Activity hanya tampil untuk kelas yang benar-benar diikuti siswa
+  const visibleExams = useMemo(() => {
+    if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
+      return [];
+    }
+    const enrolledSubjects = enrolledClasses
+      .map((c: any) =>
+        String(c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "")
+          .toLowerCase()
+          .trim()
+      )
+      .filter(Boolean);
+
+    return (examsData || []).filter((ex: any) => {
+      const exMapel = String(ex.mapel || "").toLowerCase().trim();
+      if (!exMapel) return true;
+      return enrolledSubjects.some(
+        (s) => s.includes(exMapel) || exMapel.includes(s)
+      );
+    });
+  }, [examsData, enrolledClasses]);
+
+  const effectiveLastActivity = useMemo(() => {
+    if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
+      return null;
+    }
+    if (!lastActivity) return null;
+    const enrolledSubjects = enrolledClasses
+      .map((c: any) =>
+        String(c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "")
+          .toLowerCase()
+          .trim()
+      )
+      .filter(Boolean);
+    const actMapel = String(lastActivity.mapel || "").toLowerCase().trim();
+    if (
+      actMapel &&
+      !enrolledSubjects.some((s) => s.includes(actMapel) || actMapel.includes(s))
+    ) {
+      return null;
+    }
+    return lastActivity;
+  }, [enrolledClasses, lastActivity]);
+
   // Pending tasks count for To-do navigation badge (Exams and Last unfinished activity)
-  const activeExamsCount = (examsData || []).filter(
+  const activeExamsCount = visibleExams.filter(
     (e) => e.status === "dipublikasi" && e.sessionStatus !== "selesai"
   ).length;
-  const todoCount = activeExamsCount + (lastActivity ? 1 : 0);
+  const todoCount = activeExamsCount + (effectiveLastActivity ? 1 : 0);
 
   const studentName =
     userProfile?.nama_lengkap &&
@@ -2363,15 +2402,17 @@ export default function StudentDashboardClient({
         <main className="flex-1 min-w-0 px-2 sm:px-6 pt-2.5 sm:pt-3.5 pb-20 max-w-7xl mx-auto">
           {classroomView === "todo" ? (
             <ClassroomTodoView
-              examsData={examsData}
-              lastActivity={lastActivity}
+              examsData={visibleExams}
+              lastActivity={effectiveLastActivity}
+              enrolledClasses={enrolledClasses}
+              onOpenJoinClass={() => setIsJoinClassModalOpen(true)}
               onBackToHome={() => setClassroomView("home")}
             />
           ) : classroomView === "calendar" ? (
             <ClassroomCalendarView
               calendarWeeks={calendarWeeks}
               agendasData={agendasState}
-              examsData={examsData}
+              examsData={visibleExams}
               chapters={chapters}
               enrolledClasses={enrolledClasses}
               studentId={(userProfile as any)?.id || userProfile?.email || "student"}
@@ -2416,8 +2457,8 @@ export default function StudentDashboardClient({
               allChapters={chapters}
               peerStudents={peerStudents}
               agendasData={agendasState}
-              examsData={examsData}
-              lastActivity={lastActivity}
+              examsData={visibleExams}
+              lastActivity={effectiveLastActivity}
               onNavigateToCourses={() => handleOpenClassSubject(undefined, "Matematika")}
               onOpenCalendar={() => setClassroomView("calendar")}
               onOpenTodo={() => setClassroomView("todo")}
