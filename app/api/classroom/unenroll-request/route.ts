@@ -5,11 +5,14 @@ import {
   updateUnenrollRequestStatus,
   cancelUnenrollRequest,
 } from "@/lib/unenroll-requests";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const list = getAllUnenrollRequests();
     return NextResponse.json({ success: true, requests: list });
   } catch (err: any) {
@@ -19,6 +22,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const body = await req.json().catch(() => ({}));
     const { studentId, studentName, classId, className, action } = body;
 
@@ -55,6 +61,9 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json().catch(() => ({}));
     const { requestId, action } = body;
 

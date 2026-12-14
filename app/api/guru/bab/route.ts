@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDbPool } from "@/lib/db";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 const DEFAULT_MATEMATIKA_BABS = [
   { id: "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", judul: "Bab 1: Pola Bilangan & Barisan Bilangan", deskripsi: "Pola aritmetika, geometri, konfigurasi objek, dan rumus suku ke-n.", urutan: 1, mapel: "Matematika", kelas: 8, semester: 1 },
@@ -15,6 +16,9 @@ const DEFAULT_MATEMATIKA_BABS = [
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const { searchParams } = new URL(req.url);
     const mapel = searchParams.get("mapel") || "Matematika";
     const kelas = Number(searchParams.get("kelas") || 8);
@@ -78,6 +82,9 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const { id, judul, deskripsi, urutan } = body;
 

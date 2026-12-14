@@ -1,5 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  getDashboardPathForRole,
+  isSafeInternalRedirect,
+  isStaffRole,
+} from "@/lib/auth/server-guard";
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -10,6 +16,12 @@ export async function proxy(request: NextRequest) {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
+    const pathname = request.nextUrl.pathname;
+    if (pathname !== "/masuk" && pathname !== "/daftar" && !pathname.startsWith("/api/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/masuk";
+      return NextResponse.redirect(url);
+    }
     return supabaseResponse;
   }
 
@@ -37,131 +49,100 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-
+  const search = request.nextUrl.search;
   const isAuthPage = pathname === "/masuk" || pathname === "/daftar";
-  // API routes tidak diblokir proxy — termasuk /api/auth/callback
   const isApiRoute = pathname.startsWith("/api/");
-  const isGuruRoute = pathname.startsWith("/guru");
-  const isDev = process.env.NODE_ENV !== "production";
+  const isGuruRoute =
+    pathname === "/guru" ||
+    pathname.startsWith("/guru/") ||
+    pathname === "/buat-soal" ||
+    pathname.startsWith("/buat-soal/");
 
-  // Cek cookie peran
-  const roleCookie = request.cookies.get("user_role")?.value;
-  const isGuruRole = roleCookie === "guru" || (roleCookie && roleCookie.endsWith(":guru"));
+  const redirectWithSupabaseCookies = (targetPathname: string, query?: Record<string, string>) => {
+    const url = request.nextUrl.clone();
+    url.pathname = targetPathname;
+    url.search = "";
+    if (query) {
+      for (const [k, v] of Object.entries(query)) {
+        url.searchParams.set(k, v);
+      }
+    }
+    const res = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => {
+      res.cookies.set(c);
+    });
+    return res;
+  };
 
-  // Jika mengakses rute guru atau memiliki cookie peran guru, selalu izinkan dashboard guru dibuka
-  if (isGuruRoute) {
+  // 1. Perangkat / user yang belum pernah login wajib langsung diarahkan paksa ke /masuk
+  if (!user) {
+    if (isAuthPage || isApiRoute) {
+      return supabaseResponse;
+    }
+
+    const fullPath = `${pathname}${search || ""}`;
+    const query =
+      pathname !== "/" && isSafeInternalRedirect(fullPath)
+        ? { redirect: fullPath }
+        : undefined;
+
+    const res = redirectWithSupabaseCookies("/masuk", query);
+    res.cookies.delete("user_role");
+    return res;
+  }
+
+  // 2. User memiliki session Supabase: wajib verifikasi apakah sudah terdaftar resmi di tabel `profil`
+  if (isApiRoute) {
     return supabaseResponse;
   }
 
-  // User belum login → di development atau rute dashboard utama, izinkan akses demo
-  if (!user && !isAuthPage && !isApiRoute) {
-    if (isDev || pathname === "/" || isGuruRoute) {
+  const adminDb = createAdminClient();
+  const { data: profil } = await adminDb
+    .from("profil")
+    .select("id, peran")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  // Jika user auth belum memiliki profil resmi di database → tolak akses dashboard
+  if (!profil) {
+    if (pathname === "/daftar") {
       return supabaseResponse;
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/masuk";
-    return NextResponse.redirect(url);
+
+    await supabase.auth.signOut();
+    const res = redirectWithSupabaseCookies("/masuk", { error: "belum_terdaftar" });
+    res.cookies.delete("user_role");
+    return res;
   }
 
-  if (user) {
-    let peran = isGuruRole ? "guru" : "siswa";
-    let hasRoleFromCookie = !!roleCookie;
+  // 3. Sinkronkan cookie peran terikat user.id dari database (single source of truth)
+  const peran = profil.peran || "siswa";
+  const expectedCookie = `${user.id}:${peran}`;
+  const currentCookie = request.cookies.get("user_role")?.value;
 
-    if (roleCookie && roleCookie.includes(":")) {
-      const [cookieUserId, cookieRole] = roleCookie.split(":");
-      if (cookieUserId === user.id && cookieRole) {
-        peran = cookieRole;
-        hasRoleFromCookie = true;
-      }
-    }
+  if (currentCookie !== expectedCookie) {
+    supabaseResponse.cookies.set("user_role", expectedCookie, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24,
+      path: "/",
+    });
+  }
 
-    // Jika cookie tidak cocok dengan user.id saat ini atau belum ada, query DB
-    if (!hasRoleFromCookie) {
-      const { data: profil } = await supabase
-        .from("profil")
-        .select("peran")
-        .eq("id", user.id)
-        .single();
+  const targetDashboard = getDashboardPathForRole(peran);
 
-      if (profil?.peran) {
-        peran = profil.peran;
-      } else {
-        // Cek tabel undangan jika profil belum ada
-        const emailUser = user.email?.toLowerCase();
-        let peranBaru = "siswa";
-        let sekolahId: string | null = null;
+  // 4. User sudah login & terdaftar tapi mengakses /masuk atau /daftar → arahkan ke dashboard perannya
+  if (isAuthPage) {
+    return redirectWithSupabaseCookies(targetDashboard);
+  }
 
-        if (emailUser) {
-          const { data: undangan } = await supabase
-            .from("undangan")
-            .select("id, peran, sekolah_id")
-            .eq("email", emailUser)
-            .eq("digunakan", false)
-            .gt("kadaluarsa_pada", new Date().toISOString())
-            .order("dibuat_pada", { ascending: false })
-            .limit(1)
-            .single();
+  // 5. Isolasi ketat peran Guru vs Siswa
+  if (isGuruRoute && !isStaffRole(peran)) {
+    return redirectWithSupabaseCookies("/");
+  }
 
-          if (undangan) {
-            peranBaru = undangan.peran;
-            sekolahId = undangan.sekolah_id || null;
-            await supabase
-              .from("undangan")
-              .update({ digunakan: true })
-              .eq("id", undangan.id);
-          }
-        }
-
-        const namaLengkap =
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          user.email?.split("@")[0] ||
-          "Pengguna";
-
-        await supabase.from("profil").insert({
-          id: user.id,
-          nama_lengkap: namaLengkap,
-          peran: peranBaru,
-          sekolah_id: sekolahId,
-        });
-
-        peran = peranBaru;
-      }
-
-      // Simpan ke cookie terikat dengan user.id
-      supabaseResponse.cookies.set("user_role", `${user.id}:${peran}`, {
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24, // 24 jam
-        path: "/",
-      });
-    }
-
-    const getHomeForRole = (role?: string) => {
-      switch (role) {
-        case "guru":
-          return "/guru";
-        case "siswa":
-        default:
-          return "/";
-      }
-    };
-
-    const targetDashboard = getHomeForRole(peran);
-
-    // User sudah login tapi akses halaman auth (/masuk atau /daftar) → redirect ke dashboardnya
-    if (isAuthPage) {
-      const url = request.nextUrl.clone();
-      url.pathname = targetDashboard;
-      return NextResponse.redirect(url);
-    }
-
-    // Redirect root "/" ke dashboard spesifik peran (jika guru aktif di cookie/profil)
-    if (pathname === "/" && peran === "guru" && !isGuruRoute) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/guru";
-      return NextResponse.redirect(url);
-    }
+  if (!isGuruRoute && isStaffRole(peran)) {
+    return redirectWithSupabaseCookies("/guru");
   }
 
   return supabaseResponse;

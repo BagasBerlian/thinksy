@@ -3,21 +3,21 @@
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import {
+  getDashboardPathForRole,
+  isPathAllowedForRole,
+  isSafeInternalRedirect,
+} from "@/lib/auth/server-guard";
 
 // Helper: tentukan path dashboard berdasarkan peran
 function getDashboardPath(peran: string): string {
-  switch (peran) {
-    case "guru":
-      return "/guru";
-    case "siswa":
-    default:
-      return "/";
-  }
+  return getDashboardPathForRole(peran);
 }
 
 export async function loginAction(prevState: any, formData: FormData) {
   const email = (formData.get("email") as string)?.trim().toLowerCase();
   const password = formData.get("password") as string;
+  const redirectTarget = (formData.get("redirect") as string)?.trim() || "";
 
   if (!email || !password) {
     return { error: "Email dan kata sandi wajib diisi." };
@@ -87,7 +87,13 @@ export async function loginAction(prevState: any, formData: FormData) {
     path: "/",
   });
 
-  redirect(getDashboardPath(resolvedPeran));
+  const finalTarget =
+    isSafeInternalRedirect(redirectTarget) &&
+    isPathAllowedForRole(redirectTarget.split("?")[0], resolvedPeran)
+      ? redirectTarget
+      : getDashboardPath(resolvedPeran);
+
+  redirect(finalTarget);
 }
 
 export async function registerAction(prevState: any, formData: FormData) {

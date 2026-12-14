@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
 
     // 1. Wali Kelas profile for Kelas 8

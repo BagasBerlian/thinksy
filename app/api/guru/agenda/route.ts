@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from("agenda_akademik")
@@ -23,6 +27,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const {
       judul,
@@ -77,6 +84,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -107,6 +117,9 @@ export async function DELETE(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const {
       id,

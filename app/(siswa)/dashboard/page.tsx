@@ -1,6 +1,8 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getDashboardPathForRole, isStaffRole } from "@/lib/auth/server-guard";
 import StudentDashboardClient from "./StudentDashboardClient";
 import { normalizeMapel } from "@/lib/mapel";
 import { isClassDeleted, isClassArchived, getAllSharedClasses } from "@/lib/shared-classes";
@@ -10,28 +12,46 @@ export default async function SiswaDashboardPage() {
   const supabase = await createClient();
   const adminSupabase = createAdminClient();
 
-  // 1. Get current authenticated user
+  // 1. Get current authenticated user (Wajib login & terdaftar di profil)
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Default User Profile
+  if (!user) {
+    redirect("/masuk");
+  }
+
+  const { data: authProfil } = await adminSupabase
+    .from("profil")
+    .select("id, peran")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!authProfil) {
+    redirect("/masuk?error=belum_terdaftar");
+  }
+
+  if (isStaffRole(authProfil.peran)) {
+    redirect(getDashboardPathForRole(authProfil.peran));
+  }
+
+  // Default User Profile (diisi dari data user terautentikasi)
   let userProfile: StudentDashboardProps["userProfile"] = {
-    id: undefined,
-    nama_lengkap: "Budi Kartika",
-    email: "budi.kartika@sekolah.sch.id",
-    peran: "siswa",
+    id: user.id,
+    nama_lengkap: user.user_metadata?.nama_lengkap || user.email?.split("@")[0] || "Siswa Thinksy",
+    email: user.email || "",
+    peran: authProfil.peran || "siswa",
     poin: 0,
     streak: 0,
-    rank: 3,
-    totalStudents: 120,
+    rank: 1,
+    totalStudents: 1,
     isCheckedIn: false,
     checkInTime: null,
     checkInStatus: null,
     tingkat_kelas: 8,
     nama_kelas: "Kelas 8",
-    nisn: "0089247182",
-    nis: "260481",
+    nisn: "",
+    nis: "",
     jurusan: "Fase D (Kurikulum Merdeka)",
     tahun_ajaran: "2026/2027",
     foto_url: null,

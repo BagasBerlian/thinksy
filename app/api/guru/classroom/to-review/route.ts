@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
 
     // 1. Fetch real students from Supabase profil table where peran = 'siswa'
@@ -90,6 +94,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
     const body = await req.json();
     const { submissionId, studentId, assignmentId, score, feedback } = body;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getQuestionsForAssessmentReview } from "@/lib/exam-questions-store";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 // Canonical Grade 8 Mathematics Curriculum Definitions
 const CANONICAL_BABS = [
@@ -322,6 +323,9 @@ const MOCK_BAB_QUESTIONS: Record<number, Array<{ pertanyaan: string; kunci: stri
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
 
     // 1. Fetch all real students from profil

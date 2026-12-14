@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
 
     const { data: dbKelas, error } = await adminDb
@@ -46,6 +50,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await request.json();
     const { nama_kelas } = body;
 

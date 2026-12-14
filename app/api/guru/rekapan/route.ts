@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 // Roster siswa standar sekolah (Kelas 8 Matematika) jika profil di Supabase belum terseed lengkap
 const DEFAULT_STUDENTS_ROSTER = [
@@ -184,6 +185,9 @@ function getPredikat(nilai: number | null): string {
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
 
     // 1. Fetch real students from profil table

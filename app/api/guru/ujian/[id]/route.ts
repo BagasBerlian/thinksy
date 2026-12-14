@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 import fs from "fs";
 import path from "path";
 import {
@@ -44,6 +45,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const { id: ujianId } = await params;
     if (!ujianId) {
       return NextResponse.json({ error: "ID Ujian tidak ditemukan" }, { status: 400 });
@@ -174,6 +178,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const { id: ujianId } = await params;
     const body = await req.json();
     const {
@@ -238,7 +245,7 @@ export async function PUT(
           await adminSupabase.from("ujian_soal").delete().eq("ujian_id", ujianId);
           for (let idx = 0; idx < soalList.length; idx++) {
             const item = soalList[idx];
-            let targetSoalId = item.id;
+            const targetSoalId = item.id;
             const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetSoalId || "");
             const tipeSoal = item.tipeSoal || "pilihan_ganda";
             const correctOpt = Array.isArray(item.opsi) ? item.opsi.find((o: any) => o.benar) : null;
@@ -292,6 +299,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const { id: ujianId } = await params;
     const body = await req.json();
     const { questionId, patch } = body;
@@ -342,6 +352,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const supabase = await createClient();
     const adminSupabase = createAdminClient();
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 import {
   getAllSharedClasses,
   saveSharedClass,
@@ -13,6 +14,9 @@ import {
 
 export async function GET() {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const classes = getAllSharedClasses();
     const deletedClassIds = getDeletedClassIds();
     const deletedRecords = getDeletedClassRecords();
@@ -33,6 +37,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     if (!body || !body.subjectCode) {
       return NextResponse.json({ error: "Data kelas dan token wajib ada." }, { status: 400 });
@@ -47,6 +54,9 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json().catch(() => ({}));
     const { action, classId } = body;
 
@@ -84,6 +94,9 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const url = new URL(req.url);
     let classId = url.searchParams.get("id") || url.searchParams.get("classId");
 

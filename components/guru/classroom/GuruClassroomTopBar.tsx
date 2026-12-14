@@ -480,21 +480,6 @@ export default function GuruClassroomTopBar({
                   </div>
                   <span className="text-[11px] font-medium text-slate-700">Help Center</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAppsMenuOpen(false);
-                    if (typeof document !== "undefined") {
-                      document.cookie = "user_role=siswa; path=/; max-age=86400";
-                    }
-                    router.push("/");
-                  }}
-                  className="col-span-2 mt-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition flex items-center justify-center gap-2 cursor-pointer text-xs font-bold text-slate-700"
-                >
-                  <GraduationCap className="w-4 h-4 text-slate-600" />
-                  <span>Buka Dashboard Siswa</span>
-                </button>
               </div>
             </div>
           )}

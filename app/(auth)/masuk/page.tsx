@@ -15,6 +15,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const justRegistered = searchParams.get("registered") === "1";
   const defaultEmail = searchParams.get("email") || "";
+  const redirectParam = searchParams.get("redirect") || "";
   const oauthError = searchParams.get("error");
   const oauthCode = searchParams.get("code");
   const [emailInput, setEmailInput] = useState(defaultEmail);
@@ -79,7 +80,18 @@ function LoginForm() {
         }
 
         const peran = profil.peran;
-        const targetPath = peran === "guru" ? "/guru" : "/";
+        const isGuruRole = ["guru", "admin_sekolah", "super_admin", "superadmin"].includes(peran);
+        const isSafeRedirect =
+          redirectParam.startsWith("/") &&
+          !redirectParam.startsWith("//") &&
+          !redirectParam.startsWith("/masuk") &&
+          !redirectParam.startsWith("/daftar");
+        const isRedirectAllowed =
+          isSafeRedirect &&
+          (isGuruRole
+            ? redirectParam.startsWith("/guru") || redirectParam.startsWith("/buat-soal")
+            : !redirectParam.startsWith("/guru") && !redirectParam.startsWith("/buat-soal"));
+        const targetPath = isRedirectAllowed ? redirectParam : isGuruRole ? "/guru" : "/";
 
         window.location.replace(targetPath);
       } catch (err: any) {
@@ -195,13 +207,28 @@ function LoginForm() {
       )}
 
       {oauthError && !state?.error && (
-        <div className="flex items-center gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-          <span>{oauthError}</span>
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs space-y-2">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+            <span>
+              {oauthError === "belum_terdaftar"
+                ? "Akun Anda belum terdaftar lengkap di sistem. Silakan daftar terlebih dahulu untuk mengakses dashboard."
+                : oauthError}
+            </span>
+          </div>
+          {oauthError === "belum_terdaftar" && (
+            <Link
+              href="/daftar"
+              className="block w-full text-center py-2 px-3 rounded-lg bg-[#0B1A2E] hover:bg-slate-800 text-white font-bold transition text-xs"
+            >
+              Registrasi Akun Baru →
+            </Link>
+          )}
         </div>
       )}
 
       <form action={formAction} className="space-y-4">
+        {redirectParam && <input type="hidden" name="redirect" value={redirectParam} />}
         {/* Email Address */}
         <div className="space-y-1.5">
           <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">

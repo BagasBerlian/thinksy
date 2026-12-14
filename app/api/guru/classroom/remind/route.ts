@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDbPool } from "@/lib/db";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 // Helper to check valid UUID
 function isValidUUID(str?: string | null): boolean {
@@ -9,6 +10,9 @@ function isValidUUID(str?: string | null): boolean {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const pool = getDbPool();
     const body = await req.json();
     const {

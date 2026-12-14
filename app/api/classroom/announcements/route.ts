@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { getDbPool } from "@/lib/db";
 import { DEFAULT_ANNOUNCEMENTS, StreamAnnouncement } from "@/lib/announcement-format";
+import { requireApiAuth, STAFF_ROLES, isStaffRole } from "@/lib/auth/server-guard";
 
 // In-memory cache synced across server requests
 let serverAnnouncements: StreamAnnouncement[] = [...DEFAULT_ANNOUNCEMENTS];
 
 export async function GET(req: Request) {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const { searchParams } = new URL(req.url);
     const subjectTag = searchParams.get("subjectTag");
 
@@ -26,6 +30,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth();
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const {
       action = "create",
@@ -39,6 +46,13 @@ export async function POST(req: Request) {
       attachments = [],
       comment,
     } = body;
+
+    if (action !== "comment" && !isStaffRole(auth.profil.peran)) {
+      return NextResponse.json(
+        { error: "Forbidden. Hanya guru yang dapat mengelola pengumuman." },
+        { status: 403 }
+      );
+    }
 
     // 1. ACTION: CREATE NEW ANNOUNCEMENT
     if (action === "create") {

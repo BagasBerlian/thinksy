@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body = await req.json();
     const {
       webhookUrl,

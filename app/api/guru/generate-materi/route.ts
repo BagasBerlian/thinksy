@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sanitizeMathContent } from "@/lib/math-sanitizer";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 
 export interface GenerateMateriRequestBody {
   topik?: string;
@@ -15,6 +16,9 @@ export interface GenerateMateriRequestBody {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const body: GenerateMateriRequestBody = await req.json().catch(() => ({}));
 
     const rawTopik = (body.topik || "").trim();
