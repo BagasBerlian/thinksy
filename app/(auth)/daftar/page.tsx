@@ -845,16 +845,16 @@ function DaftarFormContent() {
                   selectedId={selectedKelasId}
                   placeholder={
                     selectedSekolahId
-                      ? "Ketik nama kelas..."
-                      : "Ketik nama kelas (pilih sekolah dulu)..."
+                      ? "Pilih atau ketik kelas (8A, 8B, 8C)..."
+                      : "Ketik kelas (8A, 8B, 8C)..."
                   }
                   icon={<BookOpen className="w-5 h-5 text-blue-600" />}
                   options={kelasOptions}
                   isLoading={isLoadingKelas}
                   emptyMessage={
                     selectedSekolahId
-                      ? "Kelas tidak ditemukan pada sekolah ini."
-                      : "Nama kelas tidak ditemukan di database."
+                      ? "Kelas tidak ditemukan. Pilihan tersedia: 8A, 8B, 8C."
+                      : "Kelas tidak ditemukan di database."
                   }
                   onFocusOpen={() => fetchKelasRecommendations(namaKelas, selectedSekolahId)}
                   onChangeText={(text) => {

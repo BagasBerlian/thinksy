@@ -217,7 +217,13 @@ export async function registerAction(prevState: any, formData: FormData) {
 
   if (!resolvedKelas) {
     return {
-      error: "Kelas belum dipilih atau tidak sesuai dengan sekolah tersebut. Silakan pilih dari rekomendasi kelas.",
+      error: "Kelas belum dipilih atau tidak sesuai dengan sekolah tersebut. Silakan pilih dari rekomendasi kelas (8A, 8B, atau 8C).",
+    };
+  }
+
+  if (!["8A", "8B", "8C"].includes(resolvedKelas.nama_kelas.trim().toUpperCase())) {
+    return {
+      error: "Pilihan kelas registrasi hanya tersedia untuk kelas 8A, 8B, atau 8C.",
     };
   }
 
