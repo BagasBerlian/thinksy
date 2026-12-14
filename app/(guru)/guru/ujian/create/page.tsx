@@ -7,6 +7,7 @@ import GuruLayout from "@/components/guru/GuruLayout";
 import ReviewStyleQuestionCard, {
   ReviewQuestionItem,
 } from "@/components/guru/ReviewStyleQuestionCard";
+import { ScheduleToCalendarButton } from "@/components/guru/classroom/ScheduleToCalendarModal";
 import AiQuestionGeneratorModal, {
   MATEMATIKA_SMP_BAB_LIST,
 } from "@/components/guru/AiQuestionGeneratorModal";
@@ -291,7 +292,18 @@ function GuruBuatUjianContent() {
             <span>Kembali ke Daftar Ujian</span>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ScheduleToCalendarButton
+              defaults={{
+                judul: judul || "Ulangan / Ujian Baru",
+                deskripsi: deskripsi || `Durasi ${durasiMenit} Menit • KKM ${passingGrade}`,
+                kategori: "ujian",
+                jam: `${durasiMenit} Menit`,
+                lokasi: "Ruang Ujian Online",
+                target_type: "all",
+              }}
+              className="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
+            />
             <button
               type="submit"
               disabled={isSaving}

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { ScheduleToCalendarButton } from "./classroom/ScheduleToCalendarModal";
 import {
   BookOpen,
   Award,
@@ -1322,18 +1323,41 @@ export default function ManagementKelasTabScreen({
     handleSaveCustomClassCode(randomCode);
   };
 
-  // ─── UPCOMING TASK HANDLERS (MATEMATIKA) ───
-  const handleSaveUpcomingTask = (taskData: {
+  // ─── UPCOMING TASK HANDLERS ───
+  const handleSaveUpcomingTask = async (taskData: {
     title: string;
     babNomor: number;
     babJudul: string;
     dueDate: string;
     dueTime: string;
+    alsoScheduleCalendar?: boolean;
+    calendarDate?: string;
   }) => {
     setUpcomingTask(taskData);
     try {
       localStorage.setItem("thinksy_upcoming_task_mat", JSON.stringify(taskData));
     } catch { }
+
+    if (taskData.alsoScheduleCalendar && taskData.calendarDate) {
+      try {
+        await fetch("/api/guru/agenda", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            judul: `Tugas: ${taskData.title}`,
+            deskripsi: `Bab ${taskData.babNomor}: ${taskData.babJudul}`,
+            kategori: "tugas",
+            tanggal: taskData.calendarDate,
+            jam_mulai: `${taskData.dueTime || "23:59"} WIB`,
+            jam: `${taskData.dueTime || "23:59"} WIB`,
+            lokasi: currentSubject.room || "Ruang Kelas",
+            target_type: "class",
+            target_class_ids: [currentSubject.id],
+            target_class_names: [currentSubject.name],
+          }),
+        });
+      } catch {}
+    }
 
     broadcastEvent("UPCOMING_TASK_UPDATED", taskData);
     window.dispatchEvent(
@@ -1341,7 +1365,7 @@ export default function ManagementKelasTabScreen({
     );
 
     setIsUpcomingModalOpen(false);
-    showToast(`✓ Tugas mendatang Matematika berhasil diatur: ${taskData.title}`);
+    showToast(`✓ Tugas mendatang berhasil diatur: ${taskData.title}`);
   };
 
   const handleDeleteUpcomingTask = () => {
@@ -1846,11 +1870,25 @@ export default function ManagementKelasTabScreen({
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-blue-700 font-semibold">
-                      <span className="px-1.5 py-0.5 rounded-md bg-white border border-blue-200">
-                        Bab {upcomingTask.babNomor}
-                      </span>
-                      <span>Due {upcomingTask.dueDate}, {upcomingTask.dueTime}</span>
+                    <div className="flex items-center justify-between gap-1.5 text-[10px] text-blue-700 font-semibold">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-white border border-blue-200">
+                          Bab {upcomingTask.babNomor}
+                        </span>
+                        <span>Due {upcomingTask.dueDate}, {upcomingTask.dueTime}</span>
+                      </div>
+                      <ScheduleToCalendarButton
+                        defaults={{
+                          judul: `Tugas: ${upcomingTask.title}`,
+                          deskripsi: `Bab ${upcomingTask.babNomor}: ${upcomingTask.babJudul}`,
+                          kategori: "tugas",
+                          jam: `${upcomingTask.dueTime || "23:59"} WIB`,
+                          lokasi: currentSubject.room || "Ruang Kelas",
+                          target_type: "class",
+                          target_class_ids: [currentSubject.id],
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-white hover:bg-slate-50 border border-blue-200 text-[#0B57D0] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      />
                     </div>
                   </div>
                 ) : (
@@ -2962,14 +3000,18 @@ export default function ManagementKelasTabScreen({
                 const babIndex = Number((form.elements.namedItem("taskBab") as HTMLSelectElement).value);
                 const dueDate = (form.elements.namedItem("taskDueDate") as HTMLInputElement).value;
                 const dueTime = (form.elements.namedItem("taskDueTime") as HTMLInputElement).value;
+                const alsoSchedule = (form.elements.namedItem("alsoScheduleCalendar") as HTMLInputElement)?.checked;
+                const calendarDate = (form.elements.namedItem("calendarDate") as HTMLInputElement)?.value;
                 const selectedBab = currentSubject.babs[babIndex] || currentSubject.babs[0];
 
                 handleSaveUpcomingTask({
                   title,
                   babNomor: selectedBab ? selectedBab.nomor : 1,
-                  babJudul: selectedBab ? selectedBab.judul : "Materi Matematika",
+                  babJudul: selectedBab ? selectedBab.judul : "Materi Pembelajaran",
                   dueDate: dueDate || "Besok",
                   dueTime: dueTime || "23:59",
+                  alsoScheduleCalendar: alsoSchedule,
+                  calendarDate,
                 });
               }}
               className="space-y-4"
@@ -3028,6 +3070,29 @@ export default function ManagementKelasTabScreen({
                     defaultValue={upcomingTask?.dueTime || "23:59"}
                     placeholder="Contoh: 23:59"
                     className="w-full text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-[#1967D2]"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="alsoScheduleCalendar"
+                    defaultChecked
+                    className="rounded border-slate-300 text-[#0B57D0]"
+                  />
+                  <span>Agendakan juga ke Kalender Akademik kelas ini</span>
+                </label>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 mb-1 block">
+                    Tanggal Kalender
+                  </label>
+                  <input
+                    type="date"
+                    name="calendarDate"
+                    defaultValue={new Date().toISOString().split("T")[0]}
+                    className="w-full text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-500"
                   />
                 </div>
               </div>

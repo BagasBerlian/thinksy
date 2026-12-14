@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
 import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
+import { ScheduleToCalendarButton } from "./ScheduleToCalendarModal";
 
 export interface AssignmentItem {
   id: string;
@@ -1348,6 +1349,31 @@ export default function GuruClassroomToReviewView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(() => {
+            const activeAsg =
+              availableAssignmentsForFilter.find(
+                (a) => a.id === selectedAssignmentFilter
+              ) ||
+              availableAssignmentsForFilter[0] ||
+              CLASS_ASSIGNMENTS[0];
+            return (
+              <ScheduleToCalendarButton
+                defaults={{
+                  judul: activeAsg
+                    ? `Tenggat: ${activeAsg.title}`
+                    : "Jadwal Tugas Kelas",
+                  deskripsi: activeAsg
+                    ? `${activeAsg.chapterTitle} • Batas pengumpulan: ${activeAsg.dueDate}`
+                    : "",
+                  kategori: activeAsg?.type === "kuis" ? "ujian" : "tugas",
+                  lokasi: "Google Classroom",
+                  target_type: activeAsg?.classId ? "class" : "all",
+                  target_class_ids: activeAsg?.classId ? [activeAsg.classId] : [],
+                }}
+              />
+            );
+          })()}
+
           <button
             type="button"
             onClick={handleBatchAiGrade}
@@ -1679,7 +1705,19 @@ export default function GuruClassroomToReviewView({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 justify-between md:justify-end border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 justify-between md:justify-end border-t md:border-t-0 pt-2 md:pt-0 border-slate-100">
+                  <ScheduleToCalendarButton
+                    defaults={{
+                      judul: `Tenggat Tugas: ${item.assignment.title}`,
+                      deskripsi: `Pengingat pengerjaan ${item.assignment.chapterTitle} khusus untuk ${item.student.name}.`,
+                      kategori: item.assignment.type === "kuis" ? "ujian" : "tugas",
+                      lokasi: "Google Classroom",
+                      target_type: "student",
+                      target_student_ids: [item.student.id],
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition shadow-2xs cursor-pointer"
+                  />
+
                   <button
                     type="button"
                     onClick={() =>

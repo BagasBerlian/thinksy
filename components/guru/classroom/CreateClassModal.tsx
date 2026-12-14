@@ -276,6 +276,7 @@ export default function CreateClassModal({
 
   // Due Soon / Jadwal Rilis Kelas State
   const [isScheduled, setIsScheduled] = useState<boolean>(false);
+  const [scheduleToCalendar, setScheduleToCalendar] = useState<boolean>(true);
   const [dueSoonDate, setDueSoonDate] = useState<string>(() => {
     const defaultDate = new Date();
     defaultDate.setDate(defaultDate.getDate() + 3);
@@ -436,6 +437,26 @@ export default function CreateClassModal({
 
     setTimeout(() => {
       onCreateClass(newClass);
+      if (isScheduled && scheduleToCalendar && dueSoonDate) {
+        const [datePart, timeRaw] = dueSoonDate.split("T");
+        const jamStr = timeRaw ? `${timeRaw.slice(0, 5)} WIB` : "07:30 WIB";
+        fetch("/api/guru/agenda", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            judul: `Rilis Kelas: ${newClass.name}`,
+            deskripsi: `Pembukaan kelas ${newClass.name} (${newClass.section}).`,
+            kategori: "kbm",
+            tanggal: datePart,
+            jam_mulai: jamStr,
+            jam: jamStr,
+            lokasi: newClass.room || "Ruang Kelas",
+            target_type: "class",
+            target_class_ids: [newClass.id],
+            target_class_names: [newClass.name],
+          }),
+        }).catch(() => {});
+      }
       setIsSubmitting(false);
       onClose();
     }, 350);
@@ -1006,6 +1027,16 @@ export default function CreateClassModal({
                     1 Pekan Lagi
                   </button>
                 </div>
+
+                <label className="flex items-center gap-2 pt-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={scheduleToCalendar}
+                    onChange={(e) => setScheduleToCalendar(e.target.checked)}
+                    className="rounded border-slate-300 text-[#0B57D0]"
+                  />
+                  <span>Agendakan juga rilis kelas ini ke Kalender Akademik</span>
+                </label>
               </div>
             )}
           </div>

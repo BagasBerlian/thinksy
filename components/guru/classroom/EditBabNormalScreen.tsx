@@ -43,6 +43,7 @@ import { generateTextbookModules } from "@/lib/curriculum-textbook-engine";
 import SubMateriNormalEditorScreen from "./SubMateriNormalEditorScreen";
 import QuestionNormalEditorScreen from "./QuestionNormalEditorScreen";
 import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
+import { ScheduleToCalendarButton } from "./ScheduleToCalendarModal";
 
 export interface BabSubMateri {
   id: string;
@@ -1023,16 +1024,31 @@ export default function EditBabNormalScreen({
                   </div>
 
                   {/* Rangkuman Jadwal Rilis Terpilih */}
-                  <div className="p-3 bg-white/90 rounded-xl border border-amber-300/80 text-xs text-amber-900 flex items-center justify-between">
+                  <div className="p-3 bg-white/90 rounded-xl border border-amber-300/80 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>
                         Jadwal Terpilih: <strong>{dueInfo.full}</strong>
                       </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">
-                      {dueInfo.remainingText}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">
+                        {dueInfo.remainingText}
+                      </span>
+                      <ScheduleToCalendarButton
+                        label="Agendakan"
+                        defaults={{
+                          judul: `Rilis Bab ${nomor}: ${judul}`,
+                          deskripsi: deskripsi || `Jadwal pembukaan materi ${judul}.`,
+                          kategori: "tugas",
+                          tanggal: datePart || undefined,
+                          jam: `${timePart || "08:00"} WIB`,
+                          lokasi: "Ruang Belajar Online",
+                          target_type: "all",
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      />
+                    </div>
                   </div>
                 </div>
               )}

@@ -6,6 +6,7 @@ import GuruLayout from "@/components/guru/GuruLayout";
 import MarkdownRenderer from "@/components/materi/MarkdownRenderer";
 import AiQuestionGeneratorModal from "@/components/guru/AiQuestionGeneratorModal";
 import { ReviewQuestionItem } from "@/components/guru/ReviewStyleQuestionCard";
+import { ScheduleToCalendarButton } from "@/components/guru/classroom/ScheduleToCalendarModal";
 import {
   ArrowLeft,
   Plus,
@@ -337,7 +338,20 @@ export default function EditUjianPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ScheduleToCalendarButton
+              defaults={{
+                judul: judul || "Jadwal Ujian / Ulangan",
+                deskripsi:
+                  deskripsi ||
+                  `Pelaksanaan ${tipe === "ujian" ? "Ujian Resmi" : "Ulangan"} (${durasiMenit} Menit, KKM ${passingGrade}).`,
+                kategori: "ujian",
+                jam: `${durasiMenit} Menit`,
+                lokasi: "Ruang Ujian Online",
+                target_type: "all",
+              }}
+              className="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
+            />
             <button
               type="button"
               onClick={handleSaveExam}

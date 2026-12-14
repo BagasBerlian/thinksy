@@ -6,6 +6,7 @@ import path from "path";
 import GuruLayout from "@/components/guru/GuruLayout";
 import ExamStatusToggle from "@/components/guru/ExamStatusToggle";
 import DeleteExamButton from "@/components/guru/DeleteExamButton";
+import { ScheduleToCalendarButton } from "@/components/guru/classroom/ScheduleToCalendarModal";
 import { getExamPackage } from "@/lib/exam-questions-store";
 import {
   Plus,
@@ -289,7 +290,7 @@ export default async function GuruDaftarUjianPage() {
                     </div>
                   </div>
 
-                  <div className="pt-2 flex items-center gap-2.5">
+                  <div className="pt-2 flex flex-wrap items-center gap-2">
                     <Link
                       href={`/guru/ujian/${u.id}/edit`}
                       className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-1.5 transition shadow-xs"
@@ -298,6 +299,24 @@ export default async function GuruDaftarUjianPage() {
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit Soal</span>
                     </Link>
+
+                    <ScheduleToCalendarButton
+                      defaults={{
+                        judul: u.judul,
+                        deskripsi:
+                          u.deskripsi ||
+                          `Pelaksanaan ${u.tipe === "ujian" ? "Ujian Resmi" : "Ulangan"} (${u.durasi_menit} Menit, KKM ${u.passing_grade}).`,
+                        kategori: "ujian",
+                        tanggal: u.waktu_mulai
+                          ? String(u.waktu_mulai).split("T")[0]
+                          : undefined,
+                        jam: `${u.durasi_menit} Menit`,
+                        lokasi: "Ruang Ujian Online",
+                        target_type: u.kelas?.id ? "class" : "all",
+                        target_class_ids: u.kelas?.id ? [u.kelas.id] : [],
+                      }}
+                      className="py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                    />
 
                     <DeleteExamButton ujianId={u.id} judul={u.judul} />
                   </div>
