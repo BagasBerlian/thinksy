@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, useRef, useTransition, Suspense, useEffect } from "react";
+import { useState, useRef, useTransition, Suspense, useEffect, useCallback } from "react";
 import { registerAction } from "../actions";
+import RealtimeAutocompleteInput, {
+  AutocompleteOption,
+} from "@/components/auth/RealtimeAutocompleteInput";
 import {
   User,
   Mail,
@@ -13,47 +16,24 @@ import {
   AlertCircle,
   ArrowRight,
   School,
+  BookOpen,
   MapPin,
   Calendar,
   CreditCard,
   Camera,
   Upload,
   ArrowLeft,
-  Sparkles,
-  ShieldCheck,
   Check,
   Phone,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   saveStoredStudentProfile,
   saveStoredStudentPhoto,
   DEFAULT_STUDENT_PHOTO,
   FEMALE_STUDENT_PHOTO,
 } from "@/lib/student-settings";
-
-// Data Wali Kelas otomatis berdasarkan pilihan kelas
-const KELAS_OPTIONS = [
-  {
-    id: "Kelas 8A",
-    label: "Kelas 8A (Unggulan)",
-    waliKelas: "Ibu Siti Rahmawati, M.Pd.",
-    ruang: "Lab Matematika & Komputer 1",
-  },
-  {
-    id: "Kelas 8B",
-    label: "Kelas 8B (Reguler)",
-    waliKelas: "Bapak Budi Santoso, S.Pd.",
-    ruang: "Gedung Teori Lantai 2",
-  },
-  {
-    id: "Kelas 8C",
-    label: "Kelas 8C (Reguler)",
-    waliKelas: "Dra. Nurul Hidayah",
-    ruang: "Gedung Teori Lantai 2",
-  },
-];
 
 // Opsi Preset Foto Siswa
 const PRESET_AVATARS = [
@@ -121,7 +101,6 @@ function detectGenderFromName(name: string): "Perempuan" | "Laki-laki" | null {
 }
 
 function DaftarFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
@@ -145,7 +124,15 @@ function DaftarFormContent() {
   const [tempatLahir, setTempatLahir] = useState("");
   const [tanggalLahir, setTanggalLahir] = useState("");
   const [noWa, setNoWa] = useState("");
-  const [namaKelas, setNamaKelas] = useState("Kelas 8A");
+  const [asalSekolah, setAsalSekolah] = useState("");
+  const [selectedSekolahId, setSelectedSekolahId] = useState("");
+  const [sekolahOptions, setSekolahOptions] = useState<AutocompleteOption[]>([]);
+  const [isLoadingSekolah, setIsLoadingSekolah] = useState(false);
+
+  const [namaKelas, setNamaKelas] = useState("");
+  const [selectedKelasId, setSelectedKelasId] = useState("");
+  const [kelasOptions, setKelasOptions] = useState<AutocompleteOption[]>([]);
+  const [isLoadingKelas, setIsLoadingKelas] = useState(false);
   const [nisn, setNisn] = useState("");
   const [email, setEmail] = useState(queryEmail);
   const [password, setPassword] = useState("");
@@ -166,6 +153,7 @@ function DaftarFormContent() {
   // UI helpers
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState<"idle" | "saving" | "redirecting">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -234,6 +222,99 @@ function DaftarFormContent() {
     }
   };
 
+  // Fetch rekomendasi sekolah secara realtime dari tabel `sekolah`
+  const fetchSekolahRecommendations = useCallback(async (queryText: string) => {
+    setIsLoadingSekolah(true);
+    try {
+      const params = new URLSearchParams({
+        type: "sekolah",
+        q: queryText.trim(),
+      });
+      const res = await fetch(`/api/auth/referensi?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        const mapped: AutocompleteOption[] = (data.sekolah || []).map((s: any) => ({
+          id: s.id,
+          label: s.nama,
+          badge: s.npsn ? `NPSN ${s.npsn}` : null,
+          sublabel: s.alamat || null,
+          meta: s,
+        }));
+        setSekolahOptions(mapped);
+
+        // Otomatis cocokan ID jika ketikan persis sama dengan nama sekolah di database
+        const qNorm = queryText.trim().toLowerCase();
+        if (qNorm) {
+          const exact = mapped.find((opt) => opt.label.toLowerCase() === qNorm);
+          if (exact) {
+            setSelectedSekolahId(exact.id);
+          }
+        }
+      }
+    } catch {
+      // Abaikan error sementara jaringan
+    } finally {
+      setIsLoadingSekolah(false);
+    }
+  }, []);
+
+  // Fetch rekomendasi kelas secara realtime dari tabel `kelas`
+  const fetchKelasRecommendations = useCallback(
+    async (queryText: string, sekolahIdFilter?: string) => {
+      setIsLoadingKelas(true);
+      try {
+        const params = new URLSearchParams({
+          type: "kelas",
+          q: queryText.trim(),
+        });
+        if (sekolahIdFilter) {
+          params.set("sekolahId", sekolahIdFilter);
+        }
+        const res = await fetch(`/api/auth/referensi?${params.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          const mapped: AutocompleteOption[] = (data.kelas || []).map((k: any) => ({
+            id: k.id,
+            label: k.nama_kelas,
+            sublabel: !sekolahIdFilter && k.sekolah_nama ? k.sekolah_nama : null,
+            meta: k,
+          }));
+          setKelasOptions(mapped);
+
+          // Otomatis cocokan ID jika ketikan persis sama dengan nama kelas di database
+          const qNorm = queryText.trim().toLowerCase();
+          if (qNorm) {
+            const exact = mapped.find((opt) => opt.label.toLowerCase() === qNorm);
+            if (exact) {
+              setSelectedKelasId(exact.id);
+            }
+          }
+        }
+      } catch {
+        // Abaikan error sementara jaringan
+      } finally {
+        setIsLoadingKelas(false);
+      }
+    },
+    []
+  );
+
+  // Debounced realtime query untuk input Asal Sekolah
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchSekolahRecommendations(asalSekolah);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [asalSekolah, fetchSekolahRecommendations]);
+
+  // Debounced realtime query untuk input Kelas (terfilter sekolah jika dipilih)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchKelasRecommendations(namaKelas, selectedSekolahId);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [namaKelas, selectedSekolahId, fetchKelasRecommendations]);
+
   // Handler validasi Step 1 dan lanjut ke Step 2 (Pembuatan Profile Foto)
   const handleProceedToPhotoStep = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,9 +325,37 @@ function DaftarFormContent() {
       return;
     }
 
+    const exactSekolah =
+      sekolahOptions.find((s) => s.id === selectedSekolahId) ||
+      sekolahOptions.find(
+        (s) => s.label.toLowerCase() === asalSekolah.trim().toLowerCase()
+      );
+    if (!exactSekolah) {
+      setErrorMessage("Silakan pilih Asal Sekolah dari daftar rekomendasi database yang tersedia.");
+      return;
+    }
+    if (selectedSekolahId !== exactSekolah.id) {
+      setSelectedSekolahId(exactSekolah.id);
+      setAsalSekolah(exactSekolah.label);
+    }
+
     if (!tempatLahir.trim() || !tanggalLahir) {
       setErrorMessage("Tempat dan tanggal lahir wajib dilengkapi.");
       return;
+    }
+
+    const exactKelas =
+      kelasOptions.find((k) => k.id === selectedKelasId) ||
+      kelasOptions.find(
+        (k) => k.label.toLowerCase() === namaKelas.trim().toLowerCase()
+      );
+    if (!exactKelas) {
+      setErrorMessage("Silakan pilih Kelas dari daftar rekomendasi database yang tersedia.");
+      return;
+    }
+    if (selectedKelasId !== exactKelas.id) {
+      setSelectedKelasId(exactKelas.id);
+      setNamaKelas(exactKelas.label);
     }
 
     if (!nisn.trim()) {
@@ -357,7 +466,10 @@ function DaftarFormContent() {
 
   // Handler Final Submit Pendaftaran
   const handleFinalSubmit = async () => {
+    if (submitPhase !== "idle" || isPending) return;
     setErrorMessage(null);
+    setSuccessMessage(null);
+    setSubmitPhase("saving");
 
     const formData = new FormData();
     formData.append("nama_lengkap", namaLengkap.trim());
@@ -366,11 +478,13 @@ function DaftarFormContent() {
     formData.append("jenis_kelamin", jenisKelamin);
     formData.append("tempat_lahir", tempatLahir.trim());
     formData.append("tanggal_lahir", tanggalLahir);
-    formData.append("nama_kelas", namaKelas);
+    formData.append("kelas_id", selectedKelasId);
+    formData.append("nama_kelas", namaKelas.trim());
     formData.append("nisn", nisn.trim());
     formData.append("no_wa", noWa.trim());
     formData.append("foto_url", selectedPhoto);
-    formData.append("asal_sekolah", "SMK Muhammadiyah 1");
+    formData.append("sekolah_id", selectedSekolahId);
+    formData.append("asal_sekolah", asalSekolah.trim());
 
     startTransition(async () => {
       try {
@@ -381,6 +495,7 @@ function DaftarFormContent() {
             setAlreadyRegisteredUser(email.trim().toLowerCase());
           }
           setErrorMessage(res.error);
+          setSubmitPhase("idle");
           return;
         }
 
@@ -400,19 +515,26 @@ function DaftarFormContent() {
         saveStoredStudentPhoto(selectedPhoto, namaLengkap.trim(), nisn.trim());
 
         if (res?.success) {
+          setSubmitPhase("redirecting");
           setSuccessMessage(
-            res.message || "Pendaftaran akun siswa berhasil! Mengalihkan ke dashboard..."
+            res.message || "Pendaftaran berhasil! Mengalihkan ke dashboard sesuai peran Anda..."
           );
+          const targetUrl = res.redirectUrl || "/";
           setTimeout(() => {
-            router.push(res.redirectUrl || "/");
-          }, 1000);
+            window.location.replace(targetUrl);
+          }, 450);
+          return;
         }
+
+        setSubmitPhase("idle");
       } catch (err: any) {
         if (err?.digest?.includes("NEXT_REDIRECT") || err?.message === "NEXT_REDIRECT") {
+          setSubmitPhase("redirecting");
           return;
         }
         console.error("Gagal mendaftar:", err);
         setErrorMessage("Terjadi kesalahan sistem saat mendaftar. Silakan coba lagi.");
+        setSubmitPhase("idle");
       }
     });
   };
@@ -628,29 +750,54 @@ function DaftarFormContent() {
                 </div>
               </div>
 
-              {/* 3. Asal Sekolah (DITETAPKAN: SMK Muhammadiyah 1) */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
-                    Asal Sekolah
-                  </label>
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Ditetapkan Resmi
-                  </span>
-                </div>
-                <div className="relative flex items-center">
-                  <School className="w-5 h-5 text-blue-600 absolute left-4 pointer-events-none" />
-                  <input
-                    type="text"
-                    readOnly
-                    value="SMK Muhammadiyah 1"
-                    className="w-full pl-12 pr-12 py-3.5 bg-slate-100/90 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 cursor-not-allowed select-none shadow-xs"
-                  />
-                  <div className="absolute right-4 text-slate-400 flex items-center">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
+              {/* 3. Asal Sekolah (Realtime Autocomplete dari Tabel `sekolah`) */}
+              <RealtimeAutocompleteInput
+                id="reg-asal-sekolah"
+                label="Asal Sekolah"
+                required
+                value={asalSekolah}
+                selectedId={selectedSekolahId}
+                placeholder="Ketik nama sekolah atau NPSN..."
+                icon={<School className="w-5 h-5 text-blue-600" />}
+                options={sekolahOptions}
+                isLoading={isLoadingSekolah}
+                emptyMessage="Nama sekolah tidak ditemukan di database."
+                onFocusOpen={() => fetchSekolahRecommendations(asalSekolah)}
+                onChangeText={(text) => {
+                  setAsalSekolah(text);
+                  setErrorMessage(null);
+                  const exact = sekolahOptions.find(
+                    (opt) => opt.label.toLowerCase() === text.trim().toLowerCase()
+                  );
+                  if (exact) {
+                    if (selectedSekolahId !== exact.id) {
+                      setSelectedSekolahId(exact.id);
+                      setSelectedKelasId("");
+                      setNamaKelas("");
+                    }
+                  } else if (selectedSekolahId) {
+                    setSelectedSekolahId("");
+                    setSelectedKelasId("");
+                    setNamaKelas("");
+                  }
+                }}
+                onSelect={(opt) => {
+                  setAsalSekolah(opt.label);
+                  if (selectedSekolahId !== opt.id) {
+                    setSelectedSekolahId(opt.id);
+                    setSelectedKelasId("");
+                    setNamaKelas("");
+                  }
+                  setErrorMessage(null);
+                }}
+                onClear={() => {
+                  setAsalSekolah("");
+                  setSelectedSekolahId("");
+                  setSelectedKelasId("");
+                  setNamaKelas("");
+                  setErrorMessage(null);
+                }}
+              />
 
               {/* 4. Tempat Lahir & Tanggal Lahir */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -688,24 +835,52 @@ function DaftarFormContent() {
                 </div>
               </div>
 
-              {/* 5. Pilihan Kelas & No WhatsApp */}
+              {/* 5. Pilihan Kelas (Realtime Autocomplete dari Tabel `kelas`) & No WhatsApp */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
-                    Pilihan Kelas <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={namaKelas}
-                    onChange={(e) => setNamaKelas(e.target.value)}
-                    className="w-full px-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 font-semibold focus:outline-none transition-all duration-200 cursor-pointer shadow-xs"
-                  >
-                    {KELAS_OPTIONS.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <RealtimeAutocompleteInput
+                  id="reg-kelas"
+                  label="Kelas"
+                  required
+                  value={namaKelas}
+                  selectedId={selectedKelasId}
+                  placeholder={
+                    selectedSekolahId
+                      ? "Ketik nama kelas..."
+                      : "Ketik nama kelas (pilih sekolah dulu)..."
+                  }
+                  icon={<BookOpen className="w-5 h-5 text-blue-600" />}
+                  options={kelasOptions}
+                  isLoading={isLoadingKelas}
+                  emptyMessage={
+                    selectedSekolahId
+                      ? "Kelas tidak ditemukan pada sekolah ini."
+                      : "Nama kelas tidak ditemukan di database."
+                  }
+                  onFocusOpen={() => fetchKelasRecommendations(namaKelas, selectedSekolahId)}
+                  onChangeText={(text) => {
+                    setNamaKelas(text);
+                    setErrorMessage(null);
+                    const exact = kelasOptions.find(
+                      (opt) => opt.label.toLowerCase() === text.trim().toLowerCase()
+                    );
+                    setSelectedKelasId(exact ? exact.id : "");
+                  }}
+                  onSelect={(opt) => {
+                    setNamaKelas(opt.label);
+                    setSelectedKelasId(opt.id);
+                    // Jika user memilih kelas lebih dulu sebelum sekolah, isi sekolah otomatis
+                    if (!selectedSekolahId && opt.meta?.sekolah_id && opt.meta?.sekolah_nama) {
+                      setSelectedSekolahId(opt.meta.sekolah_id);
+                      setAsalSekolah(opt.meta.sekolah_nama);
+                    }
+                    setErrorMessage(null);
+                  }}
+                  onClear={() => {
+                    setNamaKelas("");
+                    setSelectedKelasId("");
+                    setErrorMessage(null);
+                  }}
+                />
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-slate-700 tracking-wide">
@@ -839,8 +1014,17 @@ function DaftarFormContent() {
                 disabled={isCheckingAccount || Boolean(alreadyRegisteredUser)}
                 className="w-full mt-4 py-4 bg-[#0B1A2E] hover:bg-[#132A4A] text-white font-bold text-sm sm:text-base rounded-xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-lg shadow-blue-950/20 hover:shadow-xl cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>Lanjut: Sesuaikan Pasfoto & Profil ({jenisKelamin === "Perempuan" ? "Siswi Putri" : "Siswa Putra"})</span>
-                <ArrowRight className="w-4 h-4" />
+                {isCheckingAccount ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
+                    <span>Memeriksa Ketersediaan Email...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Lanjut: Sesuaikan Pasfoto & Profil ({jenisKelamin === "Perempuan" ? "Siswi Putri" : "Siswa Putra"})</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
 
               {/* Divider Atau */}
@@ -910,10 +1094,10 @@ function DaftarFormContent() {
                 {/* Badge Detail Profil */}
                 <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs text-slate-600 font-medium">
                   <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">
-                    {namaKelas}
+                    {namaKelas || "-"}
                   </span>
                   <span>•</span>
-                  <span>SMK Muhammadiyah 1</span>
+                  <span>{asalSekolah || "-"}</span>
                   <span>•</span>
                   <span>NISN: {nisn || "-"}</span>
                 </div>
@@ -997,9 +1181,9 @@ function DaftarFormContent() {
               <div className="pt-2 flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
-                  disabled={isPending}
+                  disabled={submitPhase !== "idle" || isPending}
                   onClick={() => setStep(1)}
-                  className="w-full sm:w-1/3 py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-1/3 py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Ubah Data</span>
@@ -1007,14 +1191,20 @@ function DaftarFormContent() {
 
                 <button
                   type="button"
-                  disabled={isPending}
+                  disabled={submitPhase !== "idle" || isPending}
+                  aria-busy={submitPhase !== "idle" || isPending}
                   onClick={handleFinalSubmit}
-                  className="w-full sm:w-2/3 py-3.5 px-4 bg-[#0B1A2E] hover:bg-[#132A4A] text-white font-bold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-blue-950/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:w-2/3 py-3.5 px-4 bg-[#0B1A2E] hover:bg-[#132A4A] text-white font-bold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-lg shadow-blue-950/20 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                 >
-                  {isPending ? (
+                  {submitPhase === "saving" || isPending ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-white" />
-                      <span>Menyimpan Akun & Profil...</span>
+                      <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
+                      <span>Menyimpan Data Registrasi...</span>
+                    </>
+                  ) : submitPhase === "redirecting" ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-300 shrink-0" />
+                      <span>Mengalihkan ke Dashboard...</span>
                     </>
                   ) : (
                     <>

@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getDbPool } from "@/lib/db";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -104,7 +106,8 @@ export async function registerAction(prevState: any, formData: FormData) {
   const noWa = (formData.get("no_wa") as string)?.trim() || "";
   const tempatLahir = (formData.get("tempat_lahir") as string)?.trim() || "";
   const tanggalLahir = (formData.get("tanggal_lahir") as string)?.trim() || "";
-  const namaKelas = (formData.get("nama_kelas") as string)?.trim() || "Kelas 8A";
+  const inputKelasId = (formData.get("kelas_id") as string)?.trim() || "";
+  const inputNamaKelas = (formData.get("nama_kelas") as string)?.trim() || "";
   const nisn = (formData.get("nisn") as string)?.trim() || "";
   const nis = nisn ? nisn.slice(-6) : "260481";
   
@@ -114,7 +117,8 @@ export async function registerAction(prevState: any, formData: FormData) {
       ? "/images/pasfoto-siswi-1.jpg"
       : "/images/pasfoto-siswa-1.jpg";
   const fotoUrl = (formData.get("foto_url") as string)?.trim() || defaultFotoByGender;
-  const asalSekolah = "SMK Muhammadiyah 1";
+  const inputSekolahId = (formData.get("sekolah_id") as string)?.trim() || "";
+  const inputAsalSekolah = (formData.get("asal_sekolah") as string)?.trim() || "";
 
   if (!namaLengkap || !email || !password) {
     return { error: "Nama lengkap, email, dan kata sandi wajib diisi." };
@@ -127,6 +131,98 @@ export async function registerAction(prevState: any, formData: FormData) {
   if (password.length < 8) {
     return { error: "Kata sandi minimal 8 karakter." };
   }
+
+  // Validasi dan resolusi Asal Sekolah & Kelas terhadap tabel `sekolah` & `kelas`
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  let resolvedSekolah: { id: string; nama: string } | null = null;
+  let resolvedKelas: { id: string; nama_kelas: string; sekolah_id: string } | null = null;
+
+  try {
+    const pool = getDbPool();
+    if (uuidRegex.test(inputSekolahId)) {
+      const sRes = await pool.query(
+        "SELECT id, nama FROM sekolah WHERE id = $1 LIMIT 1",
+        [inputSekolahId]
+      );
+      if (sRes.rows[0]) resolvedSekolah = sRes.rows[0];
+    } else if (inputAsalSekolah) {
+      const sRes = await pool.query(
+        "SELECT id, nama FROM sekolah WHERE lower(nama) = lower($1) LIMIT 1",
+        [inputAsalSekolah]
+      );
+      if (sRes.rows[0]) resolvedSekolah = sRes.rows[0];
+    }
+
+    if (resolvedSekolah) {
+      if (uuidRegex.test(inputKelasId)) {
+        const kRes = await pool.query(
+          "SELECT id, nama_kelas, sekolah_id FROM kelas WHERE id = $1 AND sekolah_id = $2 LIMIT 1",
+          [inputKelasId, resolvedSekolah.id]
+        );
+        if (kRes.rows[0]) resolvedKelas = kRes.rows[0];
+      } else if (inputNamaKelas) {
+        const kRes = await pool.query(
+          "SELECT id, nama_kelas, sekolah_id FROM kelas WHERE sekolah_id = $1 AND lower(nama_kelas) = lower($2) LIMIT 1",
+          [resolvedSekolah.id, inputNamaKelas]
+        );
+        if (kRes.rows[0]) resolvedKelas = kRes.rows[0];
+      }
+    }
+  } catch {
+    const adminDb = createAdminClient();
+    if (uuidRegex.test(inputSekolahId)) {
+      const { data } = await adminDb
+        .from("sekolah")
+        .select("id, nama")
+        .eq("id", inputSekolahId)
+        .maybeSingle();
+      if (data) resolvedSekolah = data;
+    } else if (inputAsalSekolah) {
+      const { data } = await adminDb
+        .from("sekolah")
+        .select("id, nama")
+        .ilike("nama", inputAsalSekolah)
+        .limit(1)
+        .maybeSingle();
+      if (data) resolvedSekolah = data;
+    }
+
+    if (resolvedSekolah) {
+      if (uuidRegex.test(inputKelasId)) {
+        const { data } = await adminDb
+          .from("kelas")
+          .select("id, nama_kelas, sekolah_id")
+          .eq("id", inputKelasId)
+          .eq("sekolah_id", resolvedSekolah.id)
+          .maybeSingle();
+        if (data) resolvedKelas = data;
+      } else if (inputNamaKelas) {
+        const { data } = await adminDb
+          .from("kelas")
+          .select("id, nama_kelas, sekolah_id")
+          .eq("sekolah_id", resolvedSekolah.id)
+          .ilike("nama_kelas", inputNamaKelas)
+          .limit(1)
+          .maybeSingle();
+        if (data) resolvedKelas = data;
+      }
+    }
+  }
+
+  if (!resolvedSekolah) {
+    return {
+      error: "Asal Sekolah belum dipilih atau tidak ditemukan di database. Silakan pilih dari rekomendasi yang tersedia.",
+    };
+  }
+
+  if (!resolvedKelas) {
+    return {
+      error: "Kelas belum dipilih atau tidak sesuai dengan sekolah tersebut. Silakan pilih dari rekomendasi kelas.",
+    };
+  }
+
+  const asalSekolah = resolvedSekolah.nama;
+  const namaKelas = resolvedKelas.nama_kelas;
 
   const supabase = await createClient();
 
@@ -268,7 +364,7 @@ export async function registerAction(prevState: any, formData: FormData) {
 
   const emailNormalized = email.toLowerCase().trim();
   let peranBaru = "siswa";
-  let sekolahId: string | null = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+  let sekolahId: string | null = resolvedSekolah.id;
 
   // Cek apakah ada undangan untuk email pendaftar ini
   const { data: undangan } = await supabase
@@ -331,12 +427,32 @@ export async function registerAction(prevState: any, formData: FormData) {
         tahun_ajaran: "2026/2027",
       });
     }
+
+    // Pastikan siswa tertaut persis ke kelas_id terpilih pada tabel anggota_kelas
+    try {
+      const pool = getDbPool();
+      await pool.query(
+        `INSERT INTO anggota_kelas (kelas_id, siswa_id)
+         VALUES ($1, $2)
+         ON CONFLICT (kelas_id, siswa_id) DO NOTHING`,
+        [resolvedKelas.id, authData.user.id]
+      );
+    } catch {
+      const adminDb = createAdminClient();
+      await adminDb
+        .from("anggota_kelas")
+        .upsert(
+          { kelas_id: resolvedKelas.id, siswa_id: authData.user.id },
+          { onConflict: "kelas_id,siswa_id" }
+        );
+    }
   } catch (err) {
     console.error("[REGISTER] Exception saat menyimpan profil:", err);
   }
 
-  // Jika session langsung aktif atau auto sign-in, simpan cookie peran
+  // Jika session langsung aktif atau auto sign-in, simpan cookie peran dan arahkan ke dashboard sesuai role
   const targetDashboard = getDashboardPath(peranBaru);
+  let hasActiveSession = Boolean(authData.session);
 
   if (authData.session) {
     const cookieStore = await cookies();
@@ -354,6 +470,7 @@ export async function registerAction(prevState: any, formData: FormData) {
         password,
       });
       if (signInData?.session) {
+        hasActiveSession = true;
         const cookieStore = await cookies();
         cookieStore.set("user_role", `${signInData.user.id}:${peranBaru}`, {
           httpOnly: true,
@@ -367,9 +484,15 @@ export async function registerAction(prevState: any, formData: FormData) {
     }
   }
 
+  const resolvedRedirectUrl = hasActiveSession
+    ? targetDashboard
+    : `/masuk?registered=1&email=${encodeURIComponent(emailNormalized)}`;
+
   return {
     success: true,
-    redirectUrl: targetDashboard,
+    hasActiveSession,
+    peran: peranBaru,
+    redirectUrl: resolvedRedirectUrl,
     user: {
       id: authData.user.id,
       nama_lengkap: namaLengkap,
@@ -377,7 +500,9 @@ export async function registerAction(prevState: any, formData: FormData) {
       nisn: nisn,
       foto_url: fotoUrl,
     },
-    message: "Pendaftaran berhasil! Akun Anda telah aktif. Mengalihkan ke dashboard...",
+    message: hasActiveSession
+      ? "Pendaftaran berhasil! Akun Anda telah aktif. Mengalihkan ke dashboard..."
+      : "Pendaftaran berhasil! Silakan masuk dengan akun yang baru Anda daftarkan.",
   };
 }
 
