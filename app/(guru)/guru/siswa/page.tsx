@@ -66,6 +66,7 @@ interface StudentItem {
   poin: number;
   streak: number;
   namaKelas: string;
+  kelasList?: string[];
   status: string;
   hasCompletedAny: boolean;
   completedCount: number;
@@ -92,455 +93,16 @@ interface StudentItem {
   assessments: AssessmentItem[];
 }
 
-// 8 Bab Resmi Matematika Kelas 8 Fase D
-const CANONICAL_BABS = [
-  { no: 1, id: "b1", judul: "Bab 1: Pola Bilangan & Barisan Bilangan" },
-  { no: 2, id: "b2", judul: "Bab 2: Bentuk Aljabar & PLSV/PTLSV" },
-  { no: 3, id: "b3", judul: "Bab 3: Relasi & Fungsi" },
-  { no: 4, id: "b4", judul: "Bab 4: Persamaan Garis Lurus (PGL)" },
-  { no: 5, id: "b5", judul: "Bab 5: Sistem Persamaan Linear Dua Variabel (SPLDV)" },
-  { no: 6, id: "b6", judul: "Bab 6: Teorema Pythagoras" },
-  { no: 7, id: "b7", judul: "Bab 7: Bangun Ruang Sisi Datar (BRSD)" },
-  { no: 8, id: "b8", judul: "Bab 8: Statistika & Peluang" },
-];
-
-// Soal Pembahasan Kurikulum Matematika Kelas 8
-const SAMPLE_QUESTIONS: Record<number, Array<{ pertanyaan: string; kunci: string; pembahasan: string }>> = {
-  1: [
-    {
-      pertanyaan: "Tiga suku berikutnya dari barisan bilangan 3, 7, 11, 15, ... adalah...",
-      kunci: "19, 23, 27",
-      pembahasan: "Beda setiap suku (b) = 4. Suku ke-5 = 15+4=19, Suku ke-6 = 19+4=23, Suku ke-7 = 23+4=27.",
-    },
-    {
-      pertanyaan: "Rumus suku ke-n dari barisan 2, 6, 12, 20, ... adalah...",
-      kunci: "Un = n(n + 1)",
-      pembahasan: "Untuk n=1: 1(2)=2; n=2: 2(3)=6; n=3: 3(4)=12. Rumus yang tepat adalah Un = n(n + 1).",
-    },
-    {
-      pertanyaan: "Suku ke-20 dari barisan aritmetika 5, 9, 13, 17, ... adalah...",
-      kunci: "81",
-      pembahasan: "a = 5, b = 4. U20 = a + 19b = 5 + 19(4) = 5 + 76 = 81.",
-    },
-  ],
-  2: [
-    {
-      pertanyaan: "Bentuk sederhana dari $4(2x - 3) - 3(x - 5)$ adalah...",
-      kunci: "5x + 3",
-      pembahasan: "$8x - 12 - 3x + 15 = (8x - 3x) + (-12 + 15) = 5x + 3$.",
-    },
-    {
-      pertanyaan: "Penyelesaian dari persamaan linear $3x + 7 = 22$ adalah...",
-      kunci: "x = 5",
-      pembahasan: "$3x = 22 - 7 \\Rightarrow 3x = 15 \\Rightarrow x = 5$.",
-    },
-    {
-      pertanyaan: "Faktor dari bentuk aljabar $x^2 - 9$ adalah...",
-      kunci: "(x - 3)(x + 3)",
-      pembahasan: "Bentuk selisih kuadrat $a^2 - b^2 = (a - b)(a + b)$. Maka $x^2 - 9 = (x - 3)(x + 3)$.",
-    },
-  ],
-  3: [
-    {
-      pertanyaan: "Diketahui fungsi $f(x) = 2x - 5$. Nilai dari $f(7)$ adalah...",
-      kunci: "9",
-      pembahasan: "$f(7) = 2(7) - 5 = 14 - 5 = 9$.",
-    },
-    {
-      pertanyaan: "Himpunan pasangan berurutan yang merupakan pemetaan (fungsi) adalah...",
-      kunci: "{(1,a), (2,b), (3,c)}",
-      pembahasan: "Fungsi mensyaratkan setiap domain berpasangan tepat satu dengan kodomain.",
-    },
-  ],
-  4: [
-    {
-      pertanyaan: "Gradien garis dengan persamaan $y = 4x - 7$ adalah...",
-      kunci: "4",
-      pembahasan: "Bentuk umum $y = mx + c$ memiliki gradien $m$. Maka $m = 4$.",
-    },
-    {
-      pertanyaan: "Gradien garis yang melalui titik $(2, 3)$ dan $(6, 11)$ adalah...",
-      kunci: "2",
-      pembahasan: "$m = \\frac{11 - 3}{6 - 2} = \\frac{8}{4} = 2$.",
-    },
-  ],
-  5: [
-    {
-      pertanyaan: "Penyelesaian dari sistem persamaan $x + y = 10$ dan $x - y = 4$ adalah...",
-      kunci: "x = 7, y = 3",
-      pembahasan: "Jumlahkan kedua persamaan: $2x = 14 \\Rightarrow x = 7$. Maka $y = 3$.",
-    },
-  ],
-  6: [
-    {
-      pertanyaan: "Segitiga siku-siku memiliki panjang sisi siku-siku 6 cm dan 8 cm. Panjang sisi miringnya adalah...",
-      kunci: "10 cm",
-      pembahasan: "$c = \\sqrt{6^2 + 8^2} = \\sqrt{36 + 64} = \\sqrt{100} = 10\\text{ cm}$.",
-    },
-  ],
-  7: [
-    {
-      pertanyaan: "Volume balok dengan ukuran panjang 10 cm, lebar 8 cm, dan tinggi 5 cm adalah...",
-      kunci: "400 cm³",
-      pembahasan: "$V = 10 \\times 8 \\times 5 = 400\\text{ cm}^3$.",
-    },
-  ],
-  8: [
-    {
-      pertanyaan: "Rata-rata (mean) dari data 6, 7, 8, 8, 9, 10 adalah...",
-      kunci: "8,0",
-      pembahasan: "Jumlah data = 48, banyak data = 6. Mean = $48 / 6 = 8,0$.",
-    },
-  ],
-};
-
-function generateStudentMock(
-  id: string,
-  nama: string,
-  nisn: string,
-  poin: number,
-  streak: number,
-  kuisScores: (number | null)[],
-  sem1Score: number | null,
-  sem2Score: number | null,
-  ujianScore: number | null
-): StudentItem {
-  // 1. Kuis Bab (Bab 1–8)
-  const kuisAssessments: AssessmentItem[] = CANONICAL_BABS.map((b, idx) => {
-    const score = kuisScores[idx];
-    const isDone = score !== null && score !== undefined;
-    const questionsSample = SAMPLE_QUESTIONS[b.no] || SAMPLE_QUESTIONS[1];
-
-    const soalList = isDone
-      ? questionsSample.map((q, qIdx) => ({
-          id: `q-${b.id}-${qIdx}`,
-          pertanyaan: q.pertanyaan,
-          tipeSoal: "pilihan_ganda",
-          jawabanSiswa: (score || 0) >= 75 ? q.kunci : "Jawaban tidak tepat",
-          kunciJawaban: q.kunci,
-          pembahasan: q.pembahasan,
-          isBenar: (score || 0) >= 75 || qIdx === 0,
-          nilai: (score || 0) >= 75 || qIdx === 0 ? 10 : 0,
-          miskonsepsi: (score || 0) < 75 && qIdx > 0 ? "Perlu pemantapan konsep dasar operasi aljabar." : null,
-          umpanBalik: (score || 0) >= 75 ? "Analisis sangat akurat dan terstruktur." : "Perhatikan tanda operasi matematika.",
-        }))
-      : [];
-
-    return {
-      id: `kuis-${b.id}-${id}`,
-      targetId: b.id,
-      tipe: "kuis_bab",
-      kategori: "kuis",
-      judul: `Kuis ${b.judul}`,
-      mapel: "Matematika",
-      status: isDone ? "selesai" : "belum_dikerjakan",
-      isDone,
-      skor: isDone ? score : null,
-      tanggalSelesai: isDone ? "2 Nov 2026, 09:30" : null,
-      totalSoal: 15,
-      soalList,
-    };
-  });
-
-  const kuisDone = kuisAssessments.filter((k) => k.isDone);
-  const kuisAverage =
-    kuisDone.length > 0
-      ? Math.round(kuisDone.reduce((acc, k) => acc + (k.skor || 0), 0) / kuisDone.length)
-      : 0;
-
-  // 2. Ulangan (Semester 1 & 2)
-  const ulanganAssessments: AssessmentItem[] = [
-    {
-      id: `ulangan-sem1-${id}`,
-      targetId: "u1eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      tipe: "ulangan",
-      kategori: "ulangan",
-      judul: "Ulangan Matematika Semester 1",
-      mapel: "Matematika",
-      status: sem1Score !== null ? "selesai" : "belum_dikerjakan",
-      isDone: sem1Score !== null,
-      skor: sem1Score,
-      tanggalSelesai: sem1Score !== null ? "3 Nov 2026, 10:15" : null,
-      totalSoal: 20,
-      soalList:
-        sem1Score !== null
-          ? [
-              {
-                id: `qu1-${id}-1`,
-                pertanyaan: "Sederhanakan bentuk aljabar $5(x - 2) + 3(2x + 4)$!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "11x + 2",
-                kunciJawaban: "11x + 2",
-                pembahasan: "$5(x - 2) + 3(2x + 4) = 5x - 10 + 6x + 12 = (5x + 6x) + (-10 + 12) = 11x + 2$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Langkah aljabar terstruktur rapi.",
-              },
-              {
-                id: `qu1-${id}-2`,
-                pertanyaan: "Tentukan himpunan penyelesaian dari persamaan linear satu variabel $3x + 7 = 22$!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: (sem1Score || 0) >= 75 ? "x = 5" : "x = 4",
-                kunciJawaban: "x = 5",
-                pembahasan: "Kurangkan kedua ruas dengan 7: $3x = 22 - 7 \\Rightarrow 3x = 15$. Bagi kedua ruas dengan 3: $x = \\frac{15}{3} = 5$.",
-                isBenar: (sem1Score || 0) >= 75,
-                nilai: (sem1Score || 0) >= 75 ? 10 : 0,
-                miskonsepsi: (sem1Score || 0) < 75 ? "Salah dalam membagi nilai konstanta saat penyelesaian PLSV." : null,
-                umpanBalik: "Perhatikan pembagian kedua ruas persamaan linear.",
-              },
-              {
-                id: `qu1-${id}-3`,
-                pertanyaan: "Diketahui barisan bilangan aritmetika $3, 7, 11, 15, \\dots$. Tentukan nilai dari suku ke-15 ($U_{15}$)!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "59",
-                kunciJawaban: "59",
-                pembahasan: "Suku pertama $a = 3$, beda $b = 4$. Rumus $U_n = a + (n - 1)b$. Maka $U_{15} = 3 + (15 - 1) \\times 4 = 3 + 14 \\times 4 = 3 + 56 = 59$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Substitusi rumus suku ke-n tepat.",
-              },
-              {
-                id: `qu1-${id}-4`,
-                pertanyaan: "Diketahui suatu fungsi linear $f(x) = 2x - 5$. Tentukan nilai dari $f(7)$!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "9",
-                kunciJawaban: "9",
-                pembahasan: "Substitusi $x = 7$: $f(7) = 2(7) - 5 = 14 - 5 = 9$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Operasi perkalian dan pengurangan fungsi linear tepat.",
-              },
-              {
-                id: `qu1-${id}-5`,
-                pertanyaan: "Gradien garis yang melalui titik $(2, 3)$ dan $(6, 11)$ adalah...",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "2",
-                kunciJawaban: "2",
-                pembahasan: "Rumus gradien garis melalui 2 titik: $m = \\frac{y_2 - y_1}{x_2 - x_1} = \\frac{11 - 3}{6 - 2} = \\frac{8}{4} = 2$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Kalkulasi selisih ordinat dan absis tepat.",
-              },
-            ]
-          : [],
-    },
-    {
-      id: `ulangan-sem2-${id}`,
-      targetId: "u2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
-      tipe: "ulangan",
-      kategori: "ulangan",
-      judul: "Ulangan Matematika Semester 2",
-      mapel: "Matematika",
-      status: sem2Score !== null ? "selesai" : "belum_dikerjakan",
-      isDone: sem2Score !== null,
-      skor: sem2Score,
-      tanggalSelesai: sem2Score !== null ? "4 Nov 2026, 11:00" : null,
-      totalSoal: 20,
-      soalList:
-        sem2Score !== null
-          ? [
-              {
-                id: `qu2-${id}-1`,
-                pertanyaan: "Panjang hipotenusa segitiga siku-siku dengan sisi tegak $9\\text{ cm}$ dan $12\\text{ cm}$ adalah...",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "15 cm",
-                kunciJawaban: "15 cm",
-                pembahasan: "$\\sqrt{9^2 + 12^2} = \\sqrt{81 + 144} = \\sqrt{225} = 15\\text{ cm}$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Aplikasi Teorema Pythagoras tepat.",
-              },
-              {
-                id: `qu2-${id}-2`,
-                pertanyaan: "Penyelesaian dari sistem persamaan linear dua variabel (SPLDV) $x + y = 10$ dan $x - y = 4$ adalah...",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: (sem2Score || 0) >= 75 ? "x = 7, y = 3" : "x = 6, y = 4",
-                kunciJawaban: "x = 7, y = 3",
-                pembahasan: "Jumlahkan kedua persamaan: $2x = 14 \\Rightarrow x = 7$. Substitusi ke $x + y = 10 \\Rightarrow 7 + y = 10 \\Rightarrow y = 3$.",
-                isBenar: (sem2Score || 0) >= 75,
-                nilai: (sem2Score || 0) >= 75 ? 10 : 0,
-                miskonsepsi: (sem2Score || 0) < 75 ? "Kurang teliti dalam metode eliminasi persamaan aljabar." : null,
-                umpanBalik: "Perhatikan eliminasi variabel SPLDV.",
-              },
-              {
-                id: `qu2-${id}-3`,
-                pertanyaan: "Hitung luas permukaan kubus jika panjang rusuk sisinya adalah $7\\text{ cm}$!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "294 cm²",
-                kunciJawaban: "294 cm²",
-                pembahasan: "Rumus luas permukaan kubus memiliki 6 sisi persegi: $L = 6 \\times s^2 = 6 \\times (7)^2 = 6 \\times 49 = 294\\text{ cm}^2$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Rumus luas bangun ruang sisi datar diaplikasikan dengan benar.",
-              },
-              {
-                id: `qu2-${id}-4`,
-                pertanyaan: "Rata-rata (mean) dari data nilai ulangan $6, 7, 8, 8, 9, 10$ adalah...",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "8,0",
-                kunciJawaban: "8,0",
-                pembahasan: "Jumlah data: $6 + 7 + 8 + 8 + 9 + 10 = 48$. Banyak data: $n = 6$. Mean: $\\bar{x} = \\frac{48}{6} = 8{,}0$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Kalkulasi mean statistika tepat.",
-              },
-            ]
-          : [],
-    },
-  ];
-
-  const ulanganDone = ulanganAssessments.filter((u) => u.isDone);
-  const ulanganAverage =
-    ulanganDone.length > 0
-      ? Math.round(ulanganDone.reduce((acc, u) => acc + (u.skor || 0), 0) / ulanganDone.length)
-      : 0;
-
-  // 3. Ujian Resmi (Ujian Matematika #1)
-  const ujianAssessments: AssessmentItem[] = [
-    {
-      id: `ujian-resmi1-${id}`,
-      targetId: "e5eebc99-9c0b-4ef8-bb6d-6bb9bd380a55",
-      tipe: "ujian",
-      kategori: "ujian",
-      judul: "Ujian Resmi Matematika #1",
-      mapel: "Matematika",
-      status: ujianScore !== null ? "selesai" : "belum_dikerjakan",
-      isDone: ujianScore !== null,
-      skor: ujianScore,
-      tanggalSelesai: ujianScore !== null ? "5 Nov 2026, 08:00" : null,
-      totalSoal: 25,
-      soalList:
-        ujianScore !== null
-          ? [
-              {
-                id: `quj1-${id}-1`,
-                pertanyaan: "Penyelesaian dari sistem persamaan $x + y = 10$ dan $2x - y = 5$. Tentukan nilai dari bentuk $2x + 3y$!",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "25",
-                kunciJawaban: "25",
-                pembahasan: "Eliminasi diperoleh $3x = 15 \\Rightarrow x = 5$. Substitusi diperoleh $y = 5$. Nilai $2(5) + 3(5) = 10 + 15 = 25$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Kalkulasi CBT terverifikasi.",
-              },
-              {
-                id: `quj1-${id}-2`,
-                pertanyaan: "Sebuah dadu bersisi 6 dan sekeping uang logam dilempar secara bersamaan. Peluang munculnya mata dadu ganjil dan sisi angka pada uang logam adalah...",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: (ujianScore || 0) >= 75 ? "1/4" : "1/2",
-                kunciJawaban: "1/4",
-                pembahasan: "$P(\\text{ganjil}) = \\frac{3}{6} = \\frac{1}{2}$. $P(\\text{angka}) = \\frac{1}{2}$. Peluang independen: $\\frac{1}{2} \\times \\frac{1}{2} = \\frac{1}{4}$.",
-                isBenar: (ujianScore || 0) >= 75,
-                nilai: (ujianScore || 0) >= 75 ? 10 : 0,
-                miskonsepsi: (ujianScore || 0) < 75 ? "Lupa mengalikan kedua peluang kejadian independen." : null,
-                umpanBalik: "Konsep peluang kejadian independen terstandar.",
-              },
-              {
-                id: `quj1-${id}-3`,
-                pertanyaan: "Sebuah tangga sepanjang $10\\text{ m}$ disandarkan pada dinding tegak. Jika jarak ujung bawah tangga ke dasar dinding adalah $6\\text{ m}$, berapakah tinggi dinding yang dicapai tangga tersebut?",
-                tipeSoal: "pilihan_ganda",
-                jawabanSiswa: "8 m",
-                kunciJawaban: "8 m",
-                pembahasan: "Berdasarkan Teorema Pythagoras: $t = \\sqrt{10^2 - 6^2} = \\sqrt{100 - 36} = \\sqrt{64} = 8\\text{ m}$.",
-                isBenar: true,
-                nilai: 10,
-                miskonsepsi: null,
-                umpanBalik: "Aplikasi Teorema Pythagoras tepat.",
-              },
-            ]
-          : [],
-    },
-  ];
-
-  const allAssessments = [...kuisAssessments, ...ulanganAssessments, ...ujianAssessments];
-  const finishedCount = allAssessments.filter((a) => a.isDone).length;
-  const hasCompletedAny = finishedCount > 0;
-
-  // Nilai Akhir Terpadu KKM: (30% Kuis + 30% Ulangan + 40% Ujian)
-  let nilaiAkhir = 0;
-  if (hasCompletedAny) {
-    const parts: { val: number; weight: number }[] = [];
-    if (kuisDone.length > 0) parts.push({ val: kuisAverage, weight: 0.3 });
-    if (ulanganDone.length > 0) parts.push({ val: ulanganAverage, weight: 0.3 });
-    if (ujianScore !== null) parts.push({ val: ujianScore, weight: 0.4 });
-
-    if (parts.length > 0) {
-      const totalWeight = parts.reduce((acc, p) => acc + p.weight, 0);
-      const weightedSum = parts.reduce((acc, p) => acc + p.val * p.weight, 0);
-      nilaiAkhir = Math.round(weightedSum / totalWeight);
-    }
-  }
-
-  const statusKetuntasan = !hasCompletedAny
-    ? "Belum Ada Nilai"
-    : nilaiAkhir >= 75
-    ? "Tuntas"
-    : "Remedial";
-
-  return {
-    id,
-    nama,
-    email: `${nama.toLowerCase().replace(/[^a-z0-9]/g, ".")}@sekolah.sch.id`,
-    nisn,
-    foto: null,
-    poin,
-    streak,
-    namaKelas: "Kelas 8",
-    status: hasCompletedAny ? "Sudah Mengerjakan" : "Belum Mengerjakan (Abu-abu)",
-    hasCompletedAny,
-    completedCount: finishedCount,
-    pendingCount: allAssessments.length - finishedCount,
-    totalAssignments: allAssessments.length,
-    rataRataNilai: nilaiAkhir,
-    statusKetuntasan,
-    kuisCompletedCount: kuisDone.length,
-    kuisTotalCount: 8,
-    kuisAverage,
-    kuisAssessments,
-    ulanganCompletedCount: ulanganDone.length,
-    ulanganTotalCount: 2,
-    ulanganAverage,
-    ulanganAssessments,
-    ujianCompletedCount: ujianScore !== null ? 1 : 0,
-    ujianTotalCount: 1,
-    ujianScore: ujianScore ?? 0,
-    ujianAssessments,
-    assessments: allAssessments,
-  };
-}
-
-// 12 Profil Siswa Resmi Kelas 8 dengan status pengerjaan yang detail dan variatif
-const FALLBACK_STUDENTS_LIST: StudentItem[] = [
-  generateStudentMock("44444444-4444-4444-4444-444444444444", "Budi Kartika", "0089201144", 980, 8, [88, 90, 85, 87, 92, 86, 88, 88], 85, 88, 86),
-  generateStudentMock("s-fauzi-02", "Ahmad Fauzi", "0089201145", 1180, 15, [92, 95, 90, 94, 92, 90, 92, 91], 90, 94, 92),
-  generateStudentMock("s-aisyah-03", "Siti Aisyah Putri", "0089201146", 1120, 12, [90, 88, 92, 90, 91, 89, 90, 90], 88, 90, 90),
-  generateStudentMock("s-rian-04", "Rian Hidayat", "0089201147", 980, 10, [84, 86, 82, 85, 84, 83, null, null], 80, null, 80),
-  generateStudentMock("s-nanda-05", "Nanda Kurnia Putri", "0089201148", 940, 9, [86, 88, 85, 87, 86, 84, 86, null], 84, 86, 85),
-  generateStudentMock("s-dimas-06", "Dimas Wahyudi", "0089201149", 890, 8, [80, 82, 78, 80, 80, null, null, null], 76, null, null),
-  generateStudentMock("s-dewi-07", "Dewi Sartika", "0089201150", 860, 7, [88, 86, 90, 88, 87, 88, 89, 88], 85, 88, 84),
-  generateStudentMock("s-fira-08", "Fira Anggraini", "0089201151", 820, 6, [76, 74, 78, 72, null, null, null, null], 72, null, null),
-  generateStudentMock("s-gilang-09", "Gilang Ramadhan", "0089201152", 780, 5, [72, 75, 70, 74, null, null, null, null], 70, null, null),
-  generateStudentMock("55555555-5555-5555-5555-555555555555", "Ahmad Raihan", "0089201153", 750, 4, [82, 84, 80, 82, 83, 81, 82, 82], 80, 84, 82),
-  generateStudentMock("77777777-7777-7777-7777-777777777777", "Siti Rahma Putri", "0089201154", 720, 4, [85, 86, 84, 85, 86, 84, 85, 85], 82, 85, 84),
-  generateStudentMock("s-bella-12", "Bella Safitri", "0089201155", 690, 0, [null, null, null, null, null, null, null, null], null, null, null),
-];
-
 export default function GuruKelolaSiswaPage() {
-  const [loading, setLoading] = useState(false);
-  const [students, setStudents] = useState<StudentItem[]>(FALLBACK_STUDENTS_LIST);
+  const [loading, setLoading] = useState(true);
+  const [students, setStudents] = useState<StudentItem[]>([]);
+  const [availableKelas, setAvailableKelas] = useState<string[]>([]);
+  const [selectedKelasFilter, setSelectedKelasFilter] = useState<string>("semua");
   const [summary, setSummary] = useState({
-    totalSiswa: 12,
-    totalSudahMengerjakan: 11,
-    totalBelumMengerjakan: 1,
-    rataRataKelas: 83,
+    totalSiswa: 0,
+    totalSudahMengerjakan: 0,
+    totalBelumMengerjakan: 0,
+    rataRataKelas: 0,
   });
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -778,17 +340,25 @@ export default function GuruKelolaSiswaPage() {
   };
 
   const fetchStudentData = async () => {
+    setLoading(true);
     try {
       const res = await fetch("/api/guru/siswa");
       const data = await res.json();
-      if (res.ok && data.success && Array.isArray(data.students) && data.students.length > 0) {
+      if (res.ok && data.success && Array.isArray(data.students)) {
         setStudents(data.students);
+        setAvailableKelas(Array.isArray(data.availableKelas) ? data.availableKelas : []);
         if (data.summary) {
           setSummary(data.summary);
         }
+        setSelectedStudent((prev) => {
+          if (!prev) return null;
+          return data.students.find((s: StudentItem) => s.id === prev.id) || null;
+        });
       }
     } catch (err) {
       console.warn("Notice: Sync data siswa:", err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -796,13 +366,22 @@ export default function GuruKelolaSiswaPage() {
     fetchStudentData();
   }, []);
 
-  // Filter students based on search and tab
+  // Filter students based on search, kelas, and status tab
   const filteredStudents = students.filter((s) => {
     const q = searchQuery.toLowerCase().trim();
     const matchSearch =
       !q || s.nama.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q);
 
     if (!matchSearch) return false;
+
+    if (selectedKelasFilter !== "semua") {
+      const studentClasses = s.kelasList && s.kelasList.length > 0 ? s.kelasList : [];
+      if (selectedKelasFilter === "__belum__") {
+        if (studentClasses.length > 0) return false;
+      } else if (!studentClasses.includes(selectedKelasFilter)) {
+        return false;
+      }
+    }
 
     if (filterTab === "sudah") return s.hasCompletedAny;
     if (filterTab === "belum") return !s.hasCompletedAny;
@@ -960,21 +539,44 @@ export default function GuruKelolaSiswaPage() {
             </button>
           </div>
 
-          {/* Search Bar */}
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama siswa atau NISN..."
-              className="w-full pl-9 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-            />
+          {/* Filter Kelas & Search Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <select
+              value={selectedKelasFilter}
+              onChange={(e) => setSelectedKelasFilter(e.target.value)}
+              aria-label="Filter Kelas Siswa"
+              className="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
+            >
+              <option value="semua">Semua Kelas</option>
+              {availableKelas.map((kls) => (
+                <option key={kls} value={kls}>
+                  Kelas {kls}
+                </option>
+              ))}
+              <option value="__belum__">Belum Masuk Kelas</option>
+            </select>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama siswa atau NISN..."
+                className="w-full pl-9 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              />
+            </div>
           </div>
         </div>
 
         {/* Student Cards Grid */}
-        {filteredStudents.length === 0 ? (
+        {loading && students.length === 0 ? (
+          <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto" />
+            <h3 className="text-sm font-bold text-slate-700">Memuat Data Siswa dari Supabase...</h3>
+            <p className="text-xs text-slate-500">Menyinkronkan daftar siswa dan lembar kerja terbaru.</p>
+          </div>
+        ) : filteredStudents.length === 0 ? (
           <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
             <Users className="w-10 h-10 text-slate-300 mx-auto" />
             <h3 className="text-sm font-bold text-slate-700">Tidak Ada Siswa yang Sesuai</h3>
@@ -1059,18 +661,22 @@ export default function GuruKelolaSiswaPage() {
                     {/* DETAIL STATUS KUIS, ULANGAN, & UJIAN PER-SISWA (HIJAU VS ABU)  */}
                     {/* ============================================================= */}
                     <div className="space-y-3 pt-1 border-t border-slate-100">
-                      {/* 1. Kuis Bab (Bab 1–8) */}
+                      {/* 1. Kuis Bab */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-bold text-slate-700 flex items-center gap-1.5">
                             <BookOpen className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Kuis Harian (Bab 1–8)</span>
+                            <span>Kuis Harian (Bab 1–{st.kuisTotalCount ?? st.kuisAssessments?.length ?? 0})</span>
                           </span>
                           <span className="text-[10px] font-semibold text-slate-500">
-                            {st.kuisCompletedCount || 0}/8 Selesai
+                            {st.kuisCompletedCount || 0}/{st.kuisTotalCount ?? st.kuisAssessments?.length ?? 0} Selesai
                           </span>
                         </div>
-                        <div className="grid grid-cols-8 gap-1">
+                        <div
+                          className={`grid gap-1 ${
+                            (st.kuisAssessments?.length || 0) <= 6 ? "grid-cols-6" : "grid-cols-8"
+                          }`}
+                        >
                           {(st.kuisAssessments || []).map((k, idx) => (
                             <div
                               key={k.id || idx}
@@ -1088,38 +694,44 @@ export default function GuruKelolaSiswaPage() {
                         </div>
                       </div>
 
-                      {/* 2. Ulangan Harian (Semester 1 & 2) */}
+                      {/* 2. Ulangan */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-bold text-slate-700 flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Ulangan Semester</span>
+                            <span>Ulangan</span>
                           </span>
                           <span className="text-[10px] font-semibold text-slate-500">
-                            {st.ulanganCompletedCount || 0}/2 Selesai
+                            {st.ulanganCompletedCount || 0}/{st.ulanganTotalCount ?? 0} Selesai
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {(st.ulanganAssessments || []).map((u, idx) => (
-                            <div
-                              key={u.id || idx}
-                              title={`${u.judul}: ${u.isDone ? `Nilai ${u.skor}` : "Belum Dikerjakan (Abu-abu)"}`}
-                              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-between ${
-                                u.isDone
-                                  ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                                  : "bg-slate-100 text-slate-600 border-slate-300"
-                              }`}
-                            >
-                              <span className="text-[11px]">Semester {idx + 1}</span>
-                              <span className={`text-[11px] font-black ${u.isDone ? "text-emerald-700" : "text-slate-600"}`}>
-                                {u.isDone ? `${u.skor} Poin` : "Belum"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+                        {(st.ulanganAssessments || []).length === 0 ? (
+                          <div className="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-400 italic">
+                            Belum ada ulangan dibuat guru
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {(st.ulanganAssessments || []).map((u, idx) => (
+                              <div
+                                key={u.id || idx}
+                                title={`${u.judul}: ${u.isDone ? `Nilai ${u.skor}` : "Belum Dikerjakan (Abu-abu)"}`}
+                                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-between gap-1.5 ${
+                                  u.isDone
+                                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                    : "bg-slate-100 text-slate-600 border-slate-300"
+                                }`}
+                              >
+                                <span className="text-[11px] truncate">{u.judul}</span>
+                                <span className={`text-[11px] font-black shrink-0 ${u.isDone ? "text-emerald-700" : "text-slate-600"}`}>
+                                  {u.isDone ? `${u.skor} Poin` : "Belum"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
-                      {/* 3. Ujian Resmi Sekolah (Ujian Resmi #1) */}
+                      {/* 3. Ujian Resmi Sekolah */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-bold text-slate-700 flex items-center gap-1.5">
@@ -1127,27 +739,33 @@ export default function GuruKelolaSiswaPage() {
                             <span>Ujian Resmi Sekolah</span>
                           </span>
                           <span className="text-[10px] font-semibold text-slate-500">
-                            {st.ujianCompletedCount || 0}/1 Selesai
+                            {st.ujianCompletedCount || 0}/{st.ujianTotalCount ?? 0} Selesai
                           </span>
                         </div>
-                        <div className="grid grid-cols-1 gap-1.5">
-                          {(st.ujianAssessments || []).map((uj, idx) => (
-                            <div
-                              key={uj.id || idx}
-                              title={`${uj.judul}: ${uj.isDone ? `Nilai ${uj.skor}` : "Belum Dikerjakan (Abu-abu)"}`}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-between ${
-                                uj.isDone
-                                  ? "bg-purple-50 text-purple-800 border-purple-300"
-                                  : "bg-slate-100 text-slate-600 border-slate-300"
-                              }`}
-                            >
-                              <span className="text-[11px]">Ujian Resmi MTK #1</span>
-                              <span className={`text-[11px] font-black ${uj.isDone ? "text-purple-700" : "text-slate-600"}`}>
-                                {uj.isDone ? `${uj.skor} Poin` : "Belum"}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
+                        {(st.ujianAssessments || []).length === 0 ? (
+                          <div className="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-400 italic">
+                            Belum ada ujian resmi dibuat guru
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-1.5">
+                            {(st.ujianAssessments || []).map((uj, idx) => (
+                              <div
+                                key={uj.id || idx}
+                                title={`${uj.judul}: ${uj.isDone ? `Nilai ${uj.skor}` : "Belum Dikerjakan (Abu-abu)"}`}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-between gap-2 ${
+                                  uj.isDone
+                                    ? "bg-purple-50 text-purple-800 border-purple-300"
+                                    : "bg-slate-100 text-slate-600 border-slate-300"
+                                }`}
+                              >
+                                <span className="text-[11px] truncate">{uj.judul}</span>
+                                <span className={`text-[11px] font-black shrink-0 ${uj.isDone ? "text-purple-700" : "text-slate-600"}`}>
+                                  {uj.isDone ? `${uj.skor} Poin` : "Belum"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1167,14 +785,14 @@ export default function GuruKelolaSiswaPage() {
                             ? "bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200"
                             : "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"
                         }`}
-                        title="Klik untuk me-review Kuis Bab 1–8"
+                        title="Klik untuk me-review Kuis Bab"
                       >
                         <span className="flex items-center gap-1 text-[11px] font-black">
                           <BookOpen className="w-3 h-3 text-blue-600" />
                           <span>Kuis</span>
                         </span>
                         <span className="text-[10px] mt-0.5 text-slate-500 font-semibold">
-                          {st.kuisCompletedCount || 0}/{st.kuisTotalCount || 8}
+                          {st.kuisCompletedCount || 0}/{st.kuisTotalCount ?? 0}
                         </span>
                       </button>
 
@@ -1187,14 +805,14 @@ export default function GuruKelolaSiswaPage() {
                             ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200"
                             : "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"
                         }`}
-                        title="Klik untuk me-review Ulangan Semester 1 & 2"
+                        title="Klik untuk me-review Ulangan"
                       >
                         <span className="flex items-center gap-1 text-[11px] font-black">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>Ulangan</span>
                         </span>
                         <span className="text-[10px] mt-0.5 text-slate-500 font-semibold">
-                          {st.ulanganCompletedCount || 0}/{st.ulanganTotalCount || 2}
+                          {st.ulanganCompletedCount || 0}/{st.ulanganTotalCount ?? 0}
                         </span>
                       </button>
 
@@ -1207,14 +825,14 @@ export default function GuruKelolaSiswaPage() {
                             ? "bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200"
                             : "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"
                         }`}
-                        title="Klik untuk me-review Ujian Resmi Matematika #1"
+                        title="Klik untuk me-review Ujian Resmi"
                       >
                         <span className="flex items-center gap-1 text-[11px] font-black">
                           <Award className="w-3 h-3 text-purple-600" />
                           <span>Ujian</span>
                         </span>
                         <span className="text-[10px] mt-0.5 text-slate-500 font-semibold">
-                          {st.ujianCompletedCount || 0}/{st.ujianTotalCount || 1}
+                          {st.ujianCompletedCount || 0}/{st.ujianTotalCount ?? 0}
                         </span>
                       </button>
                     </div>
@@ -1291,7 +909,7 @@ export default function GuruKelolaSiswaPage() {
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  <span>1. Kuis Bab ({selectedStudent.kuisCompletedCount || 0}/{selectedStudent.kuisTotalCount || 8} Selesai)</span>
+                  <span>1. Kuis Bab ({selectedStudent.kuisCompletedCount || 0}/{selectedStudent.kuisTotalCount ?? 0} Selesai)</span>
                 </button>
 
                 <button
@@ -1307,7 +925,7 @@ export default function GuruKelolaSiswaPage() {
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>2. Ulangan Semester ({selectedStudent.ulanganCompletedCount || 0}/2 Selesai)</span>
+                  <span>2. Ulangan ({selectedStudent.ulanganCompletedCount || 0}/{selectedStudent.ulanganTotalCount ?? 0} Selesai)</span>
                 </button>
 
                 <button
@@ -1323,7 +941,7 @@ export default function GuruKelolaSiswaPage() {
                   }`}
                 >
                   <Award className="w-3.5 h-3.5" />
-                  <span>3. Ujian Resmi ({selectedStudent.ujianCompletedCount || 0}/1 Selesai)</span>
+                  <span>3. Ujian Resmi ({selectedStudent.ujianCompletedCount || 0}/{selectedStudent.ujianTotalCount ?? 0} Selesai)</span>
                 </button>
               </div>
 
@@ -1510,6 +1128,27 @@ export default function GuruKelolaSiswaPage() {
                           )}
                         </div>
                       )}
+
+                      {(() => {
+                        const filteredCategoryList = currentCategoryList.filter((a) => {
+                          if (modalFilter === "sudah") return a.isDone;
+                          if (modalFilter === "belum") return !a.isDone;
+                          return true;
+                        });
+                        if (filteredCategoryList.length === 0) {
+                          return (
+                            <div className="p-8 text-center rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                              <Clock className="w-8 h-8 text-slate-300 mx-auto" />
+                              <p className="text-xs font-bold text-slate-600">
+                                {currentCategoryList.length === 0
+                                  ? `Belum ada ${activeCategoryTab === "ulangan" ? "ulangan" : activeCategoryTab === "ujian" ? "ujian resmi" : "asesmen"} yang dibuat guru.`
+                                  : "Tidak ada asesmen yang sesuai filter status."}
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
 
                       {currentCategoryList
                         .filter((a) => {
@@ -1901,31 +1540,39 @@ export default function GuruKelolaSiswaPage() {
                       <tr className="border-b border-black">
                         <td className="border border-black p-2 text-center">1</td>
                         <td className="border border-black p-2 font-medium">
-                          Rata-rata Kuis Harian Formatif (Bab 1–8)
+                          Rata-rata Kuis Harian Formatif (Bab 1–{selectedStudent.kuisTotalCount ?? 0})
                         </td>
                         <td className="border border-black p-2 text-center text-[11px]">
-                          {selectedStudent.kuisCompletedCount}/8 Selesai
+                          {selectedStudent.kuisCompletedCount || 0}/{selectedStudent.kuisTotalCount ?? 0} Selesai
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {selectedStudent.kuisAverage ?? "-"}
+                          {(selectedStudent.kuisCompletedCount || 0) > 0 ? selectedStudent.kuisAverage : "-"}
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {(selectedStudent.kuisAverage ?? 0) >= 75 ? "Tuntas" : "Remedial"}
+                          {(selectedStudent.kuisCompletedCount || 0) === 0
+                            ? "-"
+                            : (selectedStudent.kuisAverage ?? 0) >= 75
+                            ? "Tuntas"
+                            : "Remedial"}
                         </td>
                       </tr>
                       <tr className="border-b border-black">
                         <td className="border border-black p-2 text-center">2</td>
                         <td className="border border-black p-2 font-medium">
-                          Ulangan Harian Semester (Semester 1 & 2)
+                          Ulangan Harian & Evaluasi
                         </td>
                         <td className="border border-black p-2 text-center text-[11px]">
-                          {selectedStudent.ulanganCompletedCount}/2 Selesai
+                          {selectedStudent.ulanganCompletedCount || 0}/{selectedStudent.ulanganTotalCount ?? 0} Selesai
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {selectedStudent.ulanganAverage ?? "-"}
+                          {(selectedStudent.ulanganCompletedCount || 0) > 0 ? selectedStudent.ulanganAverage : "-"}
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {(selectedStudent.ulanganAverage ?? 0) >= 75 ? "Tuntas" : "Remedial"}
+                          {(selectedStudent.ulanganCompletedCount || 0) === 0
+                            ? "-"
+                            : (selectedStudent.ulanganAverage ?? 0) >= 75
+                            ? "Tuntas"
+                            : "Remedial"}
                         </td>
                       </tr>
                       <tr className="border-b border-black">
@@ -1934,15 +1581,17 @@ export default function GuruKelolaSiswaPage() {
                           Ujian Resmi Terstandar CBT (PTS / PAS)
                         </td>
                         <td className="border border-black p-2 text-center text-[11px]">
-                          {selectedStudent.ujianCompletedCount}/1 Selesai
+                          {selectedStudent.ujianCompletedCount || 0}/{selectedStudent.ujianTotalCount ?? 0} Selesai
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {typeof selectedStudent.ujianScore === "number" && selectedStudent.ujianScore > 0
-                            ? selectedStudent.ujianScore
-                            : "-"}
+                          {(selectedStudent.ujianCompletedCount || 0) > 0 ? selectedStudent.ujianScore : "-"}
                         </td>
                         <td className="border border-black p-2 text-center font-bold">
-                          {(selectedStudent.ujianScore ?? 0) >= 75 ? "Tuntas" : "Remedial"}
+                          {(selectedStudent.ujianCompletedCount || 0) === 0
+                            ? "-"
+                            : (selectedStudent.ujianScore ?? 0) >= 75
+                            ? "Tuntas"
+                            : "Remedial"}
                         </td>
                       </tr>
                       <tr className="bg-slate-50 font-black border-t-2 border-black">

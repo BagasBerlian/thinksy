@@ -6,7 +6,6 @@ import GuruClassroomSidebar, {
   GuruClassroomViewMode,
   SidebarClassItem,
 } from "@/components/guru/classroom/GuruClassroomSidebar";
-import FloatingGuruSpeedDial from "@/components/guru/FloatingGuruSpeedDial";
 
 export type GuruNavView =
   | "beranda"
@@ -91,9 +90,6 @@ export default function GuruLayout({
           {children}
         </main>
       </div>
-
-      {/* Floating Guru Speed Dial */}
-      <FloatingGuruSpeedDial />
     </div>
   );
 }
