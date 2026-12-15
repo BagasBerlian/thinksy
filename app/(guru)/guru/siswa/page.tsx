@@ -100,12 +100,6 @@ export default function GuruKelolaSiswaPage() {
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [availableKelas, setAvailableKelas] = useState<string[]>([]);
   const [selectedKelasFilter, setSelectedKelasFilter] = useState<string>("semua");
-  const [summary, setSummary] = useState({
-    totalSiswa: 0,
-    totalSudahMengerjakan: 0,
-    totalBelumMengerjakan: 0,
-    rataRataKelas: 0,
-  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"semua" | "sudah" | "belum">("semua");
@@ -376,6 +370,44 @@ export default function GuruKelolaSiswaPage() {
     }
   };
 
+  const handleTeacherResetExam = async (payload: {
+    siswaId: string;
+    ujianId: string;
+    sesiUjianId: string;
+    label: string;
+  }) => {
+    const confirmed = window.confirm(
+      `Reset & buka akses ulang "${payload.label}" untuk siswa ini?\n\nSeluruh jawaban pada sesi ini akan di-reset agar siswa bisa mengerjakan ulang dari awal.`
+    );
+    if (!confirmed) return;
+
+    const opKey = `exam_reset:${payload.sesiUjianId}`;
+    setResettingKey(opKey);
+    try {
+      const res = await fetch(`/api/guru/ujian/${encodeURIComponent(payload.ujianId)}/reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          siswaId: payload.siswaId,
+          mode: "fresh",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Gagal mereset sesi ujian.");
+        return;
+      }
+
+      setReminderToast(data.message || `Akses "${payload.label}" berhasil di-reset untuk siswa.`);
+      setTimeout(() => setReminderToast(null), 4000);
+      await fetchStudentData();
+    } catch (err: any) {
+      alert("Gagal mereset ujian: " + (err?.message || "Kesalahan jaringan"));
+    } finally {
+      setResettingKey(null);
+    }
+  };
+
   const openStudentReview = (st: StudentItem, category: "kuis" | "ulangan" | "ujian" = "kuis") => {
     setSelectedStudent(st);
     setActiveCategoryTab(category);
@@ -409,9 +441,6 @@ export default function GuruKelolaSiswaPage() {
       if (res.ok && data.success && Array.isArray(data.students)) {
         setStudents(data.students);
         setAvailableKelas(Array.isArray(data.availableKelas) ? data.availableKelas : []);
-        if (data.summary) {
-          setSummary(data.summary);
-        }
         const urlSiswaId =
           typeof window !== "undefined"
             ? new URLSearchParams(window.location.search).get("siswa")
@@ -455,22 +484,37 @@ export default function GuruKelolaSiswaPage() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [students]);
 
-  // Filter students based on search, kelas, and status tab
-  const filteredStudents = students.filter((s) => {
+  // Filter siswa berdasarkan kelas lebih dulu agar statistik atas ikut sinkron dengan filter kelas
+  const kelasFilteredStudents = students.filter((s) => {
+    if (selectedKelasFilter === "semua") return true;
+    const studentClasses = s.kelasList && s.kelasList.length > 0 ? s.kelasList : [];
+    if (selectedKelasFilter === "__belum__") {
+      return studentClasses.length === 0;
+    }
+    return studentClasses.includes(selectedKelasFilter);
+  });
+
+  const completedInKelas = kelasFilteredStudents.filter((s) => s.hasCompletedAny);
+  const displayedSummary = {
+    totalSiswa: kelasFilteredStudents.length,
+    totalSudahMengerjakan: completedInKelas.length,
+    totalBelumMengerjakan: kelasFilteredStudents.length - completedInKelas.length,
+    rataRataKelas:
+      completedInKelas.length > 0
+        ? Math.round(
+            completedInKelas.reduce((acc, s) => acc + (s.rataRataNilai || 0), 0) /
+              completedInKelas.length
+          )
+        : 0,
+  };
+
+  // Filter students based on search and status tab
+  const filteredStudents = kelasFilteredStudents.filter((s) => {
     const q = searchQuery.toLowerCase().trim();
     const matchSearch =
       !q || s.nama.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q);
 
     if (!matchSearch) return false;
-
-    if (selectedKelasFilter !== "semua") {
-      const studentClasses = s.kelasList && s.kelasList.length > 0 ? s.kelasList : [];
-      if (selectedKelasFilter === "__belum__") {
-        if (studentClasses.length > 0) return false;
-      } else if (!studentClasses.includes(selectedKelasFilter)) {
-        return false;
-      }
-    }
 
     if (filterTab === "sudah") return s.hasCompletedAny;
     if (filterTab === "belum") return !s.hasCompletedAny;
@@ -509,7 +553,7 @@ export default function GuruKelolaSiswaPage() {
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
                   Pantau seluruh progres siswa di kelas secara real dari database. Tinjau langsung siswa yang{" "}
                   <strong className="text-emerald-700 font-bold">sudah selesai mengerjakan</strong> dan siswa yang{" "}
-                  <strong className="text-slate-700 font-bold">masih abu-abu (belum mengerjakan)</strong> beserta butir soal, kunci, dan nilainya.
+                  <strong className="text-slate-700 font-bold">belum mengerjakan</strong> beserta butir soal, kunci, dan nilainya.
                 </p>
               </div>
 
@@ -544,11 +588,17 @@ export default function GuruKelolaSiswaPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs space-y-1">
             <div className="flex items-center justify-between text-slate-500">
-              <span className="text-xs font-bold">Total Siswa Terdaftar</span>
+              <span className="text-xs font-bold">
+                {selectedKelasFilter === "semua"
+                  ? "Total Siswa Terdaftar"
+                  : selectedKelasFilter === "__belum__"
+                  ? "Siswa Belum Masuk Kelas"
+                  : `Total Siswa Kelas ${selectedKelasFilter}`}
+              </span>
               <Users className="w-4 h-4 text-blue-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 font-sans">
-              {summary.totalSiswa} <span className="text-xs font-normal text-slate-400">siswa</span>
+              {displayedSummary.totalSiswa} <span className="text-xs font-normal text-slate-400">siswa</span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium">Data aktif tersinkronisasi di Supabase</p>
           </div>
@@ -559,7 +609,7 @@ export default function GuruKelolaSiswaPage() {
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-emerald-800 font-sans">
-              {summary.totalSudahMengerjakan}{" "}
+              {displayedSummary.totalSudahMengerjakan}{" "}
               <span className="text-xs font-normal text-emerald-600">siswa</span>
             </div>
             <p className="text-[11px] text-emerald-700 font-medium">Telah menyelesaikan minimal 1 kuis/ujian</p>
@@ -567,11 +617,11 @@ export default function GuruKelolaSiswaPage() {
 
           <div className="bg-white rounded-2xl p-5 border border-slate-300 shadow-2xs space-y-1 bg-slate-50/60">
             <div className="flex items-center justify-between text-slate-700">
-              <span className="text-xs font-bold">Belum Mengerjakan (Abu-abu)</span>
+              <span className="text-xs font-bold">Belum Mengerjakan</span>
               <Clock className="w-4 h-4 text-slate-500" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-700 font-sans">
-              {summary.totalBelumMengerjakan}{" "}
+              {displayedSummary.totalBelumMengerjakan}{" "}
               <span className="text-xs font-normal text-slate-400">siswa</span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium">Belum ada asesmen yang dikumpulkan</p>
@@ -583,7 +633,7 @@ export default function GuruKelolaSiswaPage() {
               <TrendingUp className="w-4 h-4 text-blue-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 font-sans flex items-baseline gap-1">
-              <span>{summary.rataRataKelas}</span>
+              <span>{displayedSummary.rataRataKelas}</span>
               <span className="text-xs text-slate-400 font-bold">/ 100</span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium">KKM Sekolah: 75 poin</p>
@@ -602,7 +652,7 @@ export default function GuruKelolaSiswaPage() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Semua Siswa ({students.length})
+              Semua Siswa ({displayedSummary.totalSiswa})
             </button>
 
             <button
@@ -614,7 +664,7 @@ export default function GuruKelolaSiswaPage() {
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Sudah Mengerjakan ({summary.totalSudahMengerjakan})</span>
+              <span>Sudah Mengerjakan ({displayedSummary.totalSudahMengerjakan})</span>
             </button>
 
             <button
@@ -626,7 +676,7 @@ export default function GuruKelolaSiswaPage() {
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-slate-400" />
-              <span>Belum Mengerjakan ({summary.totalBelumMengerjakan})</span>
+              <span>Belum Mengerjakan ({displayedSummary.totalBelumMengerjakan})</span>
             </button>
           </div>
 
@@ -688,40 +738,44 @@ export default function GuruKelolaSiswaPage() {
                   }`}
                 >
                   <div className="space-y-4">
-                    {/* Top Row: Avatar & Status Badge */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-11 h-11 rounded-2xl text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs ${
-                          isDone ? "bg-gradient-to-br from-blue-600 to-indigo-700" : "bg-slate-400"
-                        }`}>
-                          {st.foto ? (
-                            <img src={st.foto} alt={st.nama} className="w-full h-full object-cover rounded-2xl" />
-                          ) : (
-                            st.nama.substring(0, 2).toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-black text-slate-900 truncate leading-snug">
-                            {st.nama}
-                          </h3>
-                          <span className="text-[11px] text-slate-500 font-medium block">
-                            NISN: {st.nisn} • {st.namaKelas}
-                          </span>
-                        </div>
-                      </div>
+                    {/* Status & Kelas Bar (terpisah di atas supaya nama siswa tampil utuh) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80">
+                        {st.namaKelas}
+                      </span>
 
-                      {/* Status Visual: Hijau vs Abu-Abu */}
                       {isDone ? (
                         <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shrink-0">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>Sudah Mengerjakan</span>
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 border border-slate-300 flex items-center gap-1 shrink-0">
+                        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-200/80 text-slate-600 border border-slate-300 flex items-center gap-1 shrink-0">
                           <Clock className="w-3 h-3 text-slate-500" />
-                          <span>Belum Mengerjakan (Abu-abu)</span>
+                          <span>Belum Mengerjakan</span>
                         </span>
                       )}
+                    </div>
+
+                    {/* Avatar & Identitas Siswa (Full Width, Nama Tidak Terpotong) */}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-11 h-11 rounded-2xl text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs ${
+                        isDone ? "bg-gradient-to-br from-blue-600 to-indigo-700" : "bg-slate-400"
+                      }`}>
+                        {st.foto ? (
+                          <img src={st.foto} alt={st.nama} className="w-full h-full object-cover rounded-2xl" />
+                        ) : (
+                          st.nama.substring(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-black text-slate-900 truncate leading-snug" title={st.nama}>
+                          {st.nama}
+                        </h3>
+                        <span className="text-[11px] text-slate-500 font-medium block truncate">
+                          NISN: {st.nisn}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Progres Tugas / Nilai Akhir */}
@@ -1021,7 +1075,7 @@ export default function GuruKelolaSiswaPage() {
                                           : "Ujian Resmi"}
                                       </span>
                                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 border border-slate-300">
-                                        Belum Dikerjakan (Abu-abu)
+                                        Belum Dikerjakan
                                       </span>
                                     </div>
                                     <h4 className="text-sm font-black text-slate-800">{a.judul}</h4>
@@ -1080,23 +1134,36 @@ export default function GuruKelolaSiswaPage() {
                                   </div>
 
                                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                                    {a.tipe === "kuis_bab" && !String(a.id).startsWith("mock-") && (
+                                    {(a.tipe === "kuis_bab" ? !String(a.id).startsWith("mock-") : Boolean(a.targetId)) && (
                                       <button
                                         type="button"
-                                        disabled={resettingKey === `bab_quiz:${a.id}`}
-                                        onClick={() =>
-                                          handleTeacherResetQuiz({
-                                            siswaId: selectedStudent.id,
-                                            scope: "bab_quiz",
-                                            babId: a.targetId,
-                                            sesiId: a.id,
-                                            label: a.judul,
-                                          })
+                                        disabled={
+                                          resettingKey ===
+                                          (a.tipe === "kuis_bab" ? `bab_quiz:${a.id}` : `exam_reset:${a.id}`)
                                         }
+                                        onClick={() => {
+                                          if (a.tipe === "kuis_bab") {
+                                            handleTeacherResetQuiz({
+                                              siswaId: selectedStudent.id,
+                                              scope: "bab_quiz",
+                                              babId: a.targetId,
+                                              sesiId: a.id,
+                                              label: a.judul,
+                                            });
+                                          } else {
+                                            handleTeacherResetExam({
+                                              siswaId: selectedStudent.id,
+                                              ujianId: a.targetId,
+                                              sesiUjianId: a.id,
+                                              label: a.judul,
+                                            });
+                                          }
+                                        }}
                                         className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition flex items-center gap-1.5 border border-amber-300 shadow-2xs cursor-pointer disabled:opacity-50"
-                                        title="Reset hasil & izinkan siswa mengulang kuis bab ini"
+                                        title={`Reset hasil & izinkan siswa mengulang ${a.tipe === "kuis_bab" ? "kuis bab" : "asesmen"} ini`}
                                       >
-                                        {resettingKey === `bab_quiz:${a.id}` ? (
+                                        {resettingKey ===
+                                        (a.tipe === "kuis_bab" ? `bab_quiz:${a.id}` : `exam_reset:${a.id}`) ? (
                                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                         ) : (
                                           <RotateCcw className="w-3.5 h-3.5" />
@@ -1114,10 +1181,12 @@ export default function GuruKelolaSiswaPage() {
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 border border-slate-300 shadow-2xs"
-                                      title="Kelola & edit butir soal ujian di Dashboard Guru"
+                                      title={a.tipe === "kuis_bab" ? "Kelola butir soal di Bank Soal" : "Kelola & edit butir soal ujian di Dashboard Guru"}
                                     >
                                       <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                                      <span className="hidden sm:inline">Kelola Soal Ujian</span>
+                                      <span className="hidden sm:inline">
+                                        {a.tipe === "kuis_bab" ? "Kelola Bank Soal" : "Kelola Soal Ujian"}
+                                      </span>
                                       <span className="sm:hidden">Kelola</span>
                                       <ExternalLink className="w-3 h-3 text-slate-400" />
                                     </Link>

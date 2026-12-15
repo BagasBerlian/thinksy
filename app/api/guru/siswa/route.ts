@@ -585,7 +585,7 @@ export async function GET() {
         streak: st.streak || 0,
         namaKelas,
         kelasList: joinedKelas,
-        status: hasCompletedAny ? "Sudah Mengerjakan" : "Belum Mengerjakan (Abu-abu)",
+        status: hasCompletedAny ? "Sudah Mengerjakan" : "Belum Mengerjakan",
         hasCompletedAny,
         completedCount: studentFinishedCount,
         pendingCount,
