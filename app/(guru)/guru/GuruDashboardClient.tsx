@@ -58,12 +58,7 @@ export default function GuruDashboardClient({
   const teacherEmail = teacherProfile?.email || "guru@sekolah.sch.id";
   const teacherPhoto = teacherProfile?.foto_url || "/images/foto-guru.jpg";
   const schoolName = teacherProfile?.sekolahNama || "SMK Muhammadiyah 1";
-  const teacherRole =
-    teacherProfile?.peran === "admin_sekolah"
-      ? "Admin Sekolah"
-      : teacherProfile?.peran === "super_admin" || teacherProfile?.peran === "superadmin"
-      ? "Super Admin"
-      : "Wali Kelas & Guru Matematika";
+  const teacherRole = "Wali Kelas & Guru Matematika";
   // State Kelas yang diampu oleh Guru (tersimpan di localStorage & disinkronkan ke server)
   const [classes, setClasses] = useState<any[]>(() => {
     if (typeof window !== "undefined") {

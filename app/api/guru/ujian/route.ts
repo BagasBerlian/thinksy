@@ -283,7 +283,7 @@ export async function PATCH(req: Request) {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (!profil || !["guru", "admin_sekolah", "superadmin"].includes(profil.peran)) {
+    if (!profil || profil.peran !== "guru") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

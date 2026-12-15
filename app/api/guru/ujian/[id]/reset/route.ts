@@ -19,15 +19,15 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verifikasi peran guru atau admin
+    // Verifikasi peran guru
     const { data: profil } = await adminSupabase
       .from("profil")
       .select("id, peran, sekolah_id")
       .eq("id", user.id)
       .single();
 
-    if (!profil || !["guru", "admin_sekolah", "superadmin"].includes(profil.peran)) {
-      return NextResponse.json({ error: "Forbidden: Khusus guru dan pengawas" }, { status: 403 });
+    if (!profil || profil.peran !== "guru") {
+      return NextResponse.json({ error: "Forbidden: Khusus guru" }, { status: 403 });
     }
 
     const body = await req.json().catch(() => ({}));

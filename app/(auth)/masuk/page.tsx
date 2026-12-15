@@ -80,7 +80,7 @@ function LoginForm() {
         }
 
         const peran = profil.peran;
-        const isGuruRole = ["guru", "admin_sekolah", "super_admin", "superadmin"].includes(peran);
+        const isGuruRole = peran === "guru";
         const isSafeRedirect =
           redirectParam.startsWith("/") &&
           !redirectParam.startsWith("//") &&

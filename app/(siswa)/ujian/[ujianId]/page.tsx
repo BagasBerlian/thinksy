@@ -129,7 +129,7 @@ export default async function DetailUjianPage({
     .eq("id", user?.id || "")
     .maybeSingle();
 
-  const isStaff = ["guru", "admin_sekolah", "superadmin"].includes(userProfil?.peran || "");
+  const isStaff = userProfil?.peran === "guru";
 
   // Periksa apakah siswa dihapus/dikeluarkan dari daftar peserta ujian oleh guru
   if (ujian.deskripsi && user?.id && !isStaff) {
