@@ -6,7 +6,6 @@ import {
   Home,
   Calendar,
   Users,
-  FolderKanban,
   ChevronDown,
   ChevronUp,
   Plus,
@@ -21,7 +20,6 @@ export type GuruClassroomViewMode =
   | "kelola_siswa"
   | "presensi"
   | "ujian"
-  | "to_review"
   | "rekapan"
   | "matematika"
   | string;
@@ -37,7 +35,6 @@ interface GuruClassroomSidebarProps {
   isOpen?: boolean;
   activeView?: GuruClassroomViewMode;
   onSelectView?: (view: GuruClassroomViewMode) => void;
-  pendingReviewCount?: number;
   classes?: SidebarClassItem[];
   archivedCount?: number;
   onCreateClassClick?: () => void;
@@ -49,7 +46,6 @@ export default function GuruClassroomSidebar({
   isOpen = true,
   activeView,
   onSelectView,
-  pendingReviewCount = 2,
   classes: classesProp,
   onCreateClassClick,
   onCloseMobile,
@@ -154,7 +150,6 @@ export default function GuruClassroomSidebar({
   const isKelolaSiswa = currentActive === "kelola_siswa";
   const isPresensi = currentActive === "presensi";
   const isUjian = currentActive === "ujian";
-  const isToReview = currentActive === "to_review";
   const isRekapan = currentActive === "rekapan";
   const isClassSelected = (clsId: string) => currentActive === clsId;
 
@@ -242,7 +237,7 @@ export default function GuruClassroomSidebar({
           </span>
         </button>
 
-        {/* 4. Presensi Siswa (Harian Badge) */}
+        {/* 4. Kelola Presensi (Harian Badge) */}
         <button
           type="button"
           onClick={() => handleNavigate("presensi", "/guru?view=presensi")}
@@ -258,14 +253,14 @@ export default function GuruClassroomSidebar({
                 isPresensi ? "text-[#041E49]" : "text-[#444746]"
               }`}
             />
-            <span className="truncate">Presensi Siswa</span>
+            <span className="truncate">Kelola Presensi</span>
           </div>
           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E6F4EA] text-[#137333] shrink-0">
             Harian
           </span>
         </button>
 
-        {/* 5. Ruang Ujian & CBT (Kelola Badge) */}
+        {/* 5. Kelola CBT (Ujian Badge) */}
         <button
           type="button"
           onClick={() => handleNavigate("ujian", "/guru/ujian")}
@@ -281,10 +276,10 @@ export default function GuruClassroomSidebar({
                 isUjian ? "text-[#041E49]" : "text-[#444746]"
               }`}
             />
-            <span className="truncate">Ruang Ujian & CBT</span>
+            <span className="truncate">Kelola CBT</span>
           </div>
           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FCE8E6] text-[#C5221F] shrink-0">
-            Kelola
+            Ujian
           </span>
         </button>
 
@@ -309,37 +304,6 @@ export default function GuruClassroomSidebar({
           {/* Sub-items when Teaching is expanded */}
           {isTeachingOpen && (
             <div className="space-y-1 pt-0.5">
-              {/* To review */}
-              <button
-                type="button"
-                onClick={() => handleNavigate("to_review", "/guru?view=to_review")}
-                className={`w-full flex items-center justify-between pl-12 pr-6 py-2.5 rounded-r-full mr-3 text-sm transition cursor-pointer text-left ${
-                  isToReview
-                    ? "bg-[#D3E3FD] text-[#041E49] font-semibold"
-                    : "text-[#444746] hover:bg-slate-100/80 font-medium"
-                }`}
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <FolderKanban
-                    className={`w-5 h-5 shrink-0 ${
-                      isToReview ? "text-[#041E49]" : "text-[#444746]"
-                    }`}
-                  />
-                  <span>To review</span>
-                </div>
-                {typeof pendingReviewCount === "number" && pendingReviewCount > 0 && (
-                  <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                      isToReview
-                        ? "bg-[#0B57D0] text-white"
-                        : "bg-[#D3E3FD] text-[#041E49]"
-                    }`}
-                  >
-                    {pendingReviewCount}
-                  </span>
-                )}
-              </button>
-
               {/* Class: Matematika (Kelas 8) & Dynamic Classes */}
               {displayClasses.map((cls) => {
                 const isSelected = isClassSelected(cls.id);

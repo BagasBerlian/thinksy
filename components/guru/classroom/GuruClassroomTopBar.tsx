@@ -449,7 +449,7 @@ export default function GuruClassroomTopBar({
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-medium text-slate-700">Presensi Siswa</span>
+                  <span className="text-[11px] font-medium text-slate-700">Kelola Presensi</span>
                 </button>
 
                 <button
@@ -463,7 +463,7 @@ export default function GuruClassroomTopBar({
                   <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
                     <Layers className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-medium text-slate-700">Ruang Ujian</span>
+                  <span className="text-[11px] font-medium text-slate-700">Kelola CBT</span>
                 </button>
 
                 <button

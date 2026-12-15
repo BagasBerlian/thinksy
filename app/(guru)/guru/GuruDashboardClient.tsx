@@ -8,7 +8,6 @@ import GuruClassroomSidebar, {
 } from "@/components/guru/classroom/GuruClassroomSidebar";
 import ManagementKelasTabScreen from "@/components/guru/ManagementKelasTabScreen";
 import GuruClassroomHomeView from "@/components/guru/classroom/GuruClassroomHomeView";
-import GuruClassroomToReviewView from "@/components/guru/classroom/GuruClassroomToReviewView";
 import GuruClassroomCalendarView from "@/components/guru/classroom/GuruClassroomCalendarView";
 import GuruClassroomArchivedView from "@/components/guru/classroom/GuruClassroomArchivedView";
 import GuruClassroomPresensiView from "@/components/guru/classroom/GuruClassroomPresensiView";
@@ -359,7 +358,6 @@ export default function GuruDashboardClient({
               "home",
               "calendar",
               "presensi",
-              "to_review",
               "matematika",
               "archived",
               "settings",
@@ -374,7 +372,6 @@ export default function GuruDashboardClient({
   });
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [pendingReviewCount, setPendingReviewCount] = useState<number>(2);
 
   // Set initial sidebar state based on viewport width (open on desktop >= 1024px, closed on mobile/tablet)
   useEffect(() => {
@@ -419,7 +416,7 @@ export default function GuruDashboardClient({
 
           const tab = (rawTab === "manajemen_siswa"
             ? "presensi"
-            : rawTab === "manajemen_kelas"
+            : rawTab === "manajemen_kelas" || rawTab === "to_review"
             ? "home"
             : rawTab === "pengaturan"
             ? "settings"
@@ -429,7 +426,6 @@ export default function GuruDashboardClient({
             tab !== "home" &&
             tab !== "calendar" &&
             tab !== "presensi" &&
-            tab !== "to_review" &&
             tab !== "archived" &&
             tab !== "settings"
           ) {
@@ -540,7 +536,6 @@ export default function GuruDashboardClient({
       view !== "home" &&
       view !== "calendar" &&
       view !== "presensi" &&
-      view !== "to_review" &&
       view !== "archived" &&
       view !== "settings"
     ) {
@@ -591,7 +586,6 @@ export default function GuruDashboardClient({
           isOpen={isSidebarOpen}
           activeView={activeView}
           onSelectView={handleSelectView}
-          pendingReviewCount={pendingReviewCount}
           classes={classes.filter((c) => !archivedClassIds.includes(c.id))}
           onCreateClassClick={() => setIsCreateClassModalOpen(true)}
           onCloseMobile={() => setIsSidebarOpen(false)}
@@ -635,14 +629,9 @@ export default function GuruDashboardClient({
               onUpdateClass={handleUpdateClass}
             />
           ) : activeView === "presensi" ? (
-            /* Presensi & Manajemen Siswa (Normal Screen Mandiri Terpisah dari Teaching) */
+            /* Kelola Presensi (Normal Screen Mandiri Terpisah dari Teaching) */
             <GuruClassroomPresensiView
               onBackToTeaching={() => handleSelectView("home")}
-            />
-          ) : activeView === "to_review" ? (
-            <GuruClassroomToReviewView
-              onBackToClass={() => handleSelectView(activeClassId || "mat-8")}
-              onPendingCountChange={setPendingReviewCount}
             />
           ) : activeView === "calendar" ? (
             <GuruClassroomCalendarView

@@ -14,7 +14,6 @@ export type GuruNavView =
   | "kelola_siswa"
   | "presensi"
   | "ujian"
-  | "to_review"
   | "rekapan"
   | "matematika"
   | "manajemen_siswa"

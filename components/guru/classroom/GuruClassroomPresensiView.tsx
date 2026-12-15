@@ -263,7 +263,7 @@ export default function GuruClassroomPresensiView({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Presensi Siswa
+                Kelola Presensi
               </h1>
               <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                 <CalendarCheck className="w-3.5 h-3.5" />
