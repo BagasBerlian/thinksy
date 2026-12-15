@@ -1,70 +1,168 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
+import { getTeacherAssignedKelas } from "@/lib/teacher-kelas";
+import { getWIBDateString } from "@/lib/streak";
+
+type UiPresensiStatus = "hadir" | "izin" | "sakit" | "alpha" | "belum_absen";
+
+const STATUS_TO_DB: Record<Exclude<UiPresensiStatus, "belum_absen">, string> = {
+  hadir: "Hadir",
+  izin: "Izin",
+  sakit: "Sakit",
+  alpha: "Alpha",
+};
+
+function normalizeUiStatus(rawStatus?: string | null): UiPresensiStatus {
+  const s = (rawStatus || "").trim().toLowerCase();
+  if (!s) return "belum_absen";
+  if (s.includes("izin")) return "izin";
+  if (s.includes("sakit")) return "sakit";
+  if (s.includes("alpa") || s.includes("alpha") || s.includes("tidak hadir")) return "alpha";
+  if (s.includes("hadir") || s.includes("terlambat") || s.includes("telat") || s.includes("verifikasi")) {
+    return "hadir";
+  }
+  return "belum_absen";
+}
+
+function parseEditableStatus(
+  input?: string | null
+): Exclude<UiPresensiStatus, "belum_absen"> | null {
+  const s = (input || "").trim().toLowerCase();
+  if (s === "hadir") return "hadir";
+  if (s === "izin") return "izin";
+  if (s === "sakit") return "sakit";
+  if (s === "alpha" || s === "alpa") return "alpha";
+  return null;
+}
+
+function formatWibTime(isoOrDate?: string | null): string | null {
+  if (!isoOrDate) return null;
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return null;
+  const formatted = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+  return `${formatted.replace(".", ":")} WIB`;
+}
 
 export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
+    const todayWIB = getWIBDateString();
+    const { searchParams } = new URL(request.url);
+    const requestedKelasId = searchParams.get("kelasId");
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // 1. Ambil daftar kelas yang benar-benar diampu / dipegang guru ini
+    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id);
 
-    if (!user) {
-      return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+    if (teacherClasses.length === 0) {
+      return NextResponse.json({
+        success: true,
+        tanggal: todayWIB,
+        classes: [],
+        selectedKelasId: null,
+        presensi: [],
+      });
     }
 
-    // Ambil profil guru & sekolah_id
-    const { data: teacherProfil } = await adminDb
-      .from("profil")
-      .select("sekolah_id")
-      .eq("id", user.id)
-      .single();
+    const selectedKelas = requestedKelasId
+      ? teacherClasses.find((k) => k.id === requestedKelasId)
+      : teacherClasses[0];
 
-    const formattedDate = new Date().toISOString().split("T")[0];
-
-    // 1. Ambil semua siswa di sekolah yang sama
-    let studentsQuery = adminDb
-      .from("profil")
-      .select("id, nama_lengkap, email, sekolah_id")
-      .eq("peran", "siswa");
-
-    if (teacherProfil?.sekolah_id) {
-      studentsQuery = studentsQuery.eq("sekolah_id", teacherProfil.sekolah_id);
+    if (requestedKelasId && !selectedKelas) {
+      return NextResponse.json(
+        { error: "Anda tidak memiliki akses ke kelas ini." },
+        { status: 403 }
+      );
     }
 
-    const { data: studentsList } = await studentsQuery.order("nama_lengkap", { ascending: true });
+    const activeKelas = selectedKelas || teacherClasses[0];
 
-    // 2. Ambil presensi hari ini
-    const { data: presensiToday } = await adminDb
-      .from("presensi")
-      .select("id, siswa_id, tanggal, waktu_masuk, status")
-      .eq("tanggal", formattedDate);
+    // 2. Ambil anggota siswa dari kelas terpilih
+    const { data: anggotaRows, error: anggotaErr } = await adminDb
+      .from("anggota_kelas")
+      .select(`
+        siswa_id,
+        profil:siswa_id (
+          id,
+          nama_lengkap,
+          nisn,
+          foto_url,
+          peran
+        )
+      `)
+      .eq("kelas_id", activeKelas.id);
 
+    if (anggotaErr) {
+      return NextResponse.json(
+        { error: "Gagal memuat daftar siswa kelas: " + anggotaErr.message },
+        { status: 500 }
+      );
+    }
+
+    const students = (anggotaRows || [])
+      .map((row: any) => (Array.isArray(row.profil) ? row.profil[0] : row.profil))
+      .filter((p: any) => p && p.peran === "siswa")
+      .sort((a: any, b: any) =>
+        String(a.nama_lengkap || "").localeCompare(String(b.nama_lengkap || ""), "id")
+      );
+
+    const studentIds = students.map((s: any) => s.id);
+
+    // 3. Ambil catatan presensi HARI INI (WIB) untuk siswa di kelas terpilih
     const presensiMap = new Map<string, any>();
-    (presensiToday || []).forEach((p: any) => {
-      presensiMap.set(p.siswa_id, p);
-    });
+    if (studentIds.length > 0) {
+      const { data: presensiToday, error: presErr } = await adminDb
+        .from("presensi")
+        .select("id, siswa_id, tanggal, waktu_masuk, status")
+        .eq("tanggal", todayWIB)
+        .in("siswa_id", studentIds);
 
-    // 3. Gabungkan agar semua siswa muncul dengan status kehadiran riil
-    const combinedList = (studentsList || []).map((s: any) => {
+      if (presErr) {
+        return NextResponse.json(
+          { error: "Gagal memuat data presensi hari ini: " + presErr.message },
+          { status: 500 }
+        );
+      }
+
+      (presensiToday || []).forEach((p: any) => {
+        presensiMap.set(p.siswa_id, p);
+      });
+    }
+
+    const presensiList = students.map((s: any) => {
       const pRecord = presensiMap.get(s.id);
+      const rawStatus = pRecord?.status || null;
+      const uiStatus = normalizeUiStatus(rawStatus);
       return {
-        id: pRecord?.id || `temp-${s.id}`,
+        id: pRecord?.id || null,
         siswa_id: s.id,
-        nama_lengkap: s.nama_lengkap,
-        tanggal: formattedDate,
-        waktu_masuk: pRecord?.waktu_masuk || null,
-        status: pRecord?.status || "Belum Absen",
-        hasAttended: Boolean(pRecord),
+        nama_lengkap: s.nama_lengkap || "Siswa",
+        nisn: s.nisn || "-",
+        foto_url: s.foto_url || null,
+        kelas_id: activeKelas.id,
+        nama_kelas: activeKelas.nama_kelas,
+        tanggal: todayWIB,
+        waktu_masuk: pRecord?.waktu_masuk ? formatWibTime(pRecord.waktu_masuk) : null,
+        status: uiStatus,
+        raw_status: rawStatus || "Belum Absen",
+        is_terlambat: Boolean(rawStatus && String(rawStatus).toLowerCase().includes("terlambat")),
       };
     });
 
     return NextResponse.json({
       success: true,
-      tanggal: formattedDate,
-      presensi: combinedList,
+      tanggal: todayWIB,
+      classes: teacherClasses,
+      selectedKelasId: activeKelas.id,
+      presensi: presensiList,
     });
   } catch (err: any) {
     console.error("[PRESENSI GET ERROR]", err);
@@ -77,126 +175,146 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
+    const auth = await requireApiAuth(STAFF_ROLES);
+    if (auth.response) return auth.response;
+
     const adminDb = createAdminClient();
+    const todayWIB = getWIBDateString();
+    const body = await request.json().catch(() => ({}));
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+    // Guru hanya boleh mengubah presensi pada tanggal HARI INI
+    if (body.tanggal && body.tanggal !== todayWIB) {
+      return NextResponse.json(
+        { error: "Guru hanya diperbolehkan mengubah status presensi untuk hari ini." },
+        { status: 400 }
+      );
     }
 
-    let body: any;
-    try {
-      body = await request.json();
-    } catch {
-      body = {};
+    const kelasId = String(body.kelasId || "").trim();
+    if (!kelasId) {
+      return NextResponse.json({ error: "kelasId wajib disertakan." }, { status: 400 });
     }
 
-    const formattedDate = body.tanggal || new Date().toISOString().split("T")[0];
+    // Validasi kelas benar-benar diampu oleh guru ini
+    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id);
+    const ownedKelas = teacherClasses.find((k) => k.id === kelasId);
+    if (!ownedKelas) {
+      return NextResponse.json(
+        { error: "Anda tidak memiliki akses mengubah presensi kelas ini." },
+        { status: 403 }
+      );
+    }
 
-    // AKSI 1: Guru Mengatur Jam & Status Presensi Siswa Individual
-    if (body.action === "update_student_presence" && body.siswaId) {
-      const { siswaId, status, waktuMasuk } = body;
+    const rawUpdates: Array<{ siswaId: string; status: string }> = Array.isArray(body.updates)
+      ? body.updates
+      : body.siswaId && body.status
+      ? [{ siswaId: String(body.siswaId), status: String(body.status) }]
+      : [];
 
-      // Bentuk timestamp ISO untuk waktu masuk jika diberikan format "HH:mm"
-      let parsedWaktuMasuk: string = new Date().toISOString();
-      if (waktuMasuk && typeof waktuMasuk === "string") {
-        if (waktuMasuk.includes(":")) {
-          const [hours, minutes] = waktuMasuk.split(":");
-          const d = new Date();
-          d.setHours(parseInt(hours, 10) || 7, parseInt(minutes, 10) || 0, 0, 0);
-          parsedWaktuMasuk = d.toISOString();
-        } else {
-          parsedWaktuMasuk = waktuMasuk;
-        }
+    if (rawUpdates.length === 0) {
+      return NextResponse.json(
+        { error: "Minimal satu perubahan status presensi siswa harus dikirim." },
+        { status: 400 }
+      );
+    }
+
+    const parsedUpdates: Array<{
+      siswaId: string;
+      uiStatus: Exclude<UiPresensiStatus, "belum_absen">;
+      dbStatus: string;
+    }> = [];
+
+    for (const item of rawUpdates) {
+      const validStatus = parseEditableStatus(item.status);
+      if (!item.siswaId || !validStatus) {
+        return NextResponse.json(
+          { error: "Status presensi tidak valid. Gunakan: hadir, izin, sakit, atau alpha." },
+          { status: 400 }
+        );
       }
-
-      // Upsert presensi berdasarkan (siswa_id, tanggal)
-      const { data: savedPresensi, error: upsertErr } = await adminDb
-        .from("presensi")
-        .upsert(
-          {
-            siswa_id: siswaId,
-            tanggal: formattedDate,
-            status: status || "Hadir (Tepat Waktu)",
-            waktu_masuk: parsedWaktuMasuk,
-          },
-          { onConflict: "siswa_id,tanggal" }
-        )
-        .select("id, siswa_id, tanggal, waktu_masuk, status")
-        .single();
-
-      if (upsertErr) {
-        return NextResponse.json({ error: "Gagal menyimpan presensi: " + upsertErr.message }, { status: 500 });
-      }
-
-      // Notifikasi ke siswa
-      try {
-        await adminDb.from("notifikasi").insert({
-          user_id: siswaId,
-          judul: `Kehadiran Disetujui: ${status}`,
-          pesan: `Guru telah mencatat kehadiran Anda pada pukul ${new Date(parsedWaktuMasuk).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB dengan status "${status}".`,
-          tipe: "sukses",
-          dibaca: false,
-        });
-      } catch (notifErr) {
-        console.warn("[NOTIF PRESENSI ERROR]", notifErr);
-      }
-
-      return NextResponse.json({
-        success: true,
-        presensi: savedPresensi,
-        message: `Status kehadiran siswa berhasil diatur: ${status}`,
+      parsedUpdates.push({
+        siswaId: String(item.siswaId),
+        uiStatus: validStatus,
+        dbStatus: STATUS_TO_DB[validStatus],
       });
     }
 
-    // AKSI 2: Mass Verify Presensi
-    const presensiIds = body.presensiIds || [];
+    const targetIds = Array.from(new Set(parsedUpdates.map((u) => u.siswaId)));
 
-    let updateQuery = adminDb
+    // Pastikan seluruh siswa memang anggota kelas ini
+    const { data: anggotaValid, error: memberErr } = await adminDb
+      .from("anggota_kelas")
+      .select("siswa_id")
+      .eq("kelas_id", ownedKelas.id)
+      .in("siswa_id", targetIds);
+
+    if (memberErr) {
+      return NextResponse.json(
+        { error: "Gagal memverifikasi anggota kelas: " + memberErr.message },
+        { status: 500 }
+      );
+    }
+
+    const validStudentSet = new Set((anggotaValid || []).map((r: any) => String(r.siswa_id)));
+    const invalidStudent = targetIds.find((id) => !validStudentSet.has(id));
+    if (invalidStudent) {
+      return NextResponse.json(
+        { error: "Siswa bukan anggota dari kelas yang dipilih." },
+        { status: 403 }
+      );
+    }
+
+    // Pertahankan waktu_masuk yang sudah ada jika siswa sudah absen sebelumnya hari ini
+    const { data: existingToday } = await adminDb
       .from("presensi")
-      .update({ status: "Terverifikasi" })
-      .eq("tanggal", formattedDate);
+      .select("siswa_id, waktu_masuk")
+      .eq("tanggal", todayWIB)
+      .in("siswa_id", targetIds);
 
-    if (presensiIds.length > 0) {
-      updateQuery = updateQuery.in("id", presensiIds);
-    }
+    const existingWaktuMap = new Map<string, string>();
+    (existingToday || []).forEach((row: any) => {
+      if (row.waktu_masuk) existingWaktuMap.set(row.siswa_id, row.waktu_masuk);
+    });
 
-    const { data: updatedRows, error: updateError } = await updateQuery.select("id, siswa_id");
+    const nowIso = new Date().toISOString();
+    const upsertPayloads = parsedUpdates.map((u) => ({
+      siswa_id: u.siswaId,
+      tanggal: todayWIB,
+      status: u.dbStatus,
+      waktu_masuk: existingWaktuMap.get(u.siswaId) || nowIso,
+    }));
 
-    if (updateError) {
-      return NextResponse.json({ error: "Gagal memverifikasi: " + updateError.message }, { status: 500 });
-    }
+    const { data: savedRows, error: upsertErr } = await adminDb
+      .from("presensi")
+      .upsert(upsertPayloads, { onConflict: "siswa_id,tanggal" })
+      .select("id, siswa_id, tanggal, waktu_masuk, status");
 
-    const verifiedSiswaIds = Array.from(
-      new Set((updatedRows || []).map((r: any) => r.siswa_id).filter(Boolean))
-    );
-
-    if (verifiedSiswaIds.length > 0) {
-      try {
-        const notifPayloads = verifiedSiswaIds.map((sId) => ({
-          user_id: sId,
-          judul: "Presensi Terverifikasi 🎉",
-          pesan: "Kehadiran Anda hari ini telah diverifikasi resmi oleh Guru.",
-          tipe: "sukses",
-          dibaca: false,
-        }));
-        await adminDb.from("notifikasi").insert(notifPayloads);
-      } catch (notifErr) {
-        console.warn("[GURU PRESENSI NOTIF ERROR]", notifErr);
-      }
+    if (upsertErr) {
+      return NextResponse.json(
+        { error: "Gagal menyimpan perubahan presensi: " + upsertErr.message },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
       success: true,
-      count: updatedRows?.length || 0,
-      verifiedSiswaIds,
-      message: `Presensi berhasil diverifikasi dan disimpan!`,
+      tanggal: todayWIB,
+      kelasId: ownedKelas.id,
+      updatedCount: savedRows?.length || 0,
+      records: (savedRows || []).map((r: any) => ({
+        id: r.id,
+        siswa_id: r.siswa_id,
+        status: normalizeUiStatus(r.status),
+        raw_status: r.status,
+        waktu_masuk: formatWibTime(r.waktu_masuk),
+      })),
+      message:
+        parsedUpdates.length === 1
+          ? `Status presensi berhasil diperbarui menjadi ${parsedUpdates[0].dbStatus}.`
+          : `${savedRows?.length || 0} status presensi siswa berhasil disimpan.`,
     });
   } catch (err: any) {
+    console.error("[PRESENSI POST ERROR]", err);
     return NextResponse.json(
       { error: "Terjadi kesalahan server: " + err.message },
       { status: 500 }
