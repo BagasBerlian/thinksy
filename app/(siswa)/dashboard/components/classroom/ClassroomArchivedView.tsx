@@ -18,7 +18,7 @@ export default function ClassroomArchivedView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-            Ruang Asesmen & Ujian Diarsipkan (Archived Classes & Exams)
+            Ruang Asesmen &amp; Ujian Diarsipkan
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Daftar sesi penilaian formatif, ujian tengah semester (PTS), dan riwayat ujian yang telah selesai.

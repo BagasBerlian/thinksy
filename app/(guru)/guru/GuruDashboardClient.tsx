@@ -20,25 +20,6 @@ import {
   Check,
 } from "lucide-react";
 
-// Default Kelas Pengampu Guru (Hanya Matematika Kelas 8)
-const DEFAULT_GURU_CLASSES = [
-  {
-    id: "mat-8",
-    name: "Matematika (Kelas 8)",
-    mapel: "Matematika",
-    section: "Fase D • Kurikulum Merdeka",
-    room: "Ruang 8-A",
-    subjectCode: "mtk8xpk",
-    themeColor: "#1967D2",
-    bgGradient: "from-blue-700 via-indigo-700 to-slate-900",
-    bannerType: "illustration",
-    bannerIllustration: "math",
-    studentCount: 32,
-    description:
-      "Bab 1: Bilangan Berpangkat & Teorema Pythagoras. Pembelajaran aktif dengan AI Sokratik.",
-  },
-];
-
 export interface TeacherProfileProps {
   id: string;
   nama_lengkap: string;
@@ -50,131 +31,110 @@ export interface TeacherProfileProps {
 
 export default function GuruDashboardClient({
   teacherProfile,
+  initialClasses,
+  initialArchivedIds,
 }: {
   teacherProfile?: TeacherProfileProps;
+  initialClasses?: any[];
+  initialArchivedIds?: string[];
 }) {
+  const teacherId = teacherProfile?.id || "";
   const teacherName = teacherProfile?.nama_lengkap || "Pendidik Thinksy";
   const teacherEmail = teacherProfile?.email || "guru@sekolah.sch.id";
   const teacherPhoto = teacherProfile?.foto_url || "/images/foto-guru.jpg";
   const schoolName = teacherProfile?.sekolahNama || "SMK Muhammadiyah 1";
-  const teacherRole = "Wali Kelas & Guru Matematika";
-  // State Kelas yang diampu oleh Guru (tersimpan di localStorage & disinkronkan ke server)
+  const teacherRole = "Wali Kelas & Guru Pengampu";
+
+  const guruClassesStorageKey = teacherId ? `thinksy_guru_classes_${teacherId}` : null;
+  const archivedClassesStorageKey = teacherId ? `thinksy_archived_classes_${teacherId}` : null;
+
+  // State Mapel yang dibuat & diampu oleh Guru ini (bersumber dari Supabase)
   const [classes, setClasses] = useState<any[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("thinksy_guru_classes");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed.filter(
-              (c: any) =>
-                c.id !== "class-matematika-9753" &&
-                c.id !== "class-matematika-8156"
-            );
-          }
-        }
-      } catch {}
-    }
-    return DEFAULT_GURU_CLASSES;
+    if (Array.isArray(initialClasses)) return initialClasses;
+    return [];
   });
 
-  // Sinkronkan data kelas dari server saat pertama kali dimuat
+  // State Mapel yang diarsipkan milik guru ini
+  const [archivedClassIds, setArchivedClassIds] = useState<string[]>(() => {
+    if (Array.isArray(initialArchivedIds)) return initialArchivedIds;
+    return [];
+  });
+
+  // Sinkronkan data mapel milik guru ini dari server Supabase saat dimuat
   useEffect(() => {
+    try {
+      // Hapus cache global lama agar tidak bocor antar akun guru
+      localStorage.removeItem("thinksy_guru_classes");
+      localStorage.removeItem("thinksy_archived_classes");
+      if (guruClassesStorageKey) {
+        localStorage.setItem(guruClassesStorageKey, JSON.stringify(initialClasses || []));
+      }
+      if (archivedClassesStorageKey) {
+        localStorage.setItem(archivedClassesStorageKey, JSON.stringify(initialArchivedIds || []));
+      }
+    } catch {}
+
     async function syncClassesFromServer() {
       try {
         const res = await fetch("/api/classroom/classes");
         if (res.ok) {
           const data = await res.json();
-          const deletedIds = new Set(
-            (data.deletedClassIds || []).map((d: string) => d.toLowerCase())
-          );
-          const serverArchived: string[] = data.archivedClassIds || [];
+          const serverAll = [
+            ...(Array.isArray(data.classes) ? data.classes : []),
+            ...(Array.isArray(data.archivedClasses) ? data.archivedClasses : []),
+          ];
+          const serverArchived: string[] = Array.isArray(data.archivedClassIds)
+            ? data.archivedClassIds
+            : [];
 
-          if (serverArchived.length > 0) {
-            setArchivedClassIds((prev) => {
-              const merged = Array.from(new Set([...prev, ...serverArchived]));
-              try {
-                localStorage.setItem("thinksy_archived_classes", JSON.stringify(merged));
-              } catch {}
-              return merged;
-            });
-          }
+          setArchivedClassIds(serverArchived);
+          setClasses(serverAll);
 
-          if (data.classes && Array.isArray(data.classes)) {
-            setClasses((prev) => {
-              // Filter out any classes that have been deleted or obsolete
-              const nonDeletedPrev = prev.filter(
-                (c: any) =>
-                  !deletedIds.has((c.id || "").toLowerCase()) &&
-                  !deletedIds.has((c.subjectCode || "").toLowerCase()) &&
-                  !deletedIds.has((c.kode_kelas || "").toLowerCase()) &&
-                  c.id !== "class-matematika-9753" &&
-                  c.id !== "class-matematika-8156"
-              );
-              const prevMap = new Map(nonDeletedPrev.map((c: any) => [c.id, c]));
-              data.classes.forEach((sc: any) => {
-                if (
-                  !deletedIds.has((sc.id || "").toLowerCase()) &&
-                  !deletedIds.has((sc.subjectCode || "").toLowerCase())
-                ) {
-                  if (!prevMap.has(sc.id)) {
-                    prevMap.set(sc.id, sc);
-                  } else {
-                    // Merge updated server fields (like bannerIllustration, mapel) into existing cached entry
-                    const existing = prevMap.get(sc.id);
-                    prevMap.set(sc.id, { ...existing, ...sc });
-                  }
-                }
-              });
-              const merged = Array.from(prevMap.values());
-              try {
-                localStorage.setItem("thinksy_guru_classes", JSON.stringify(merged));
-              } catch {}
-              return merged;
-            });
-          }
+          try {
+            if (guruClassesStorageKey) {
+              localStorage.setItem(guruClassesStorageKey, JSON.stringify(serverAll));
+            }
+            if (archivedClassesStorageKey) {
+              localStorage.setItem(archivedClassesStorageKey, JSON.stringify(serverArchived));
+            }
+          } catch {}
+          notifyClassUpdated();
         }
       } catch (err) {
         console.warn("[GURU SYNC CLASSES ERROR]", err);
       }
     }
     syncClassesFromServer();
-  }, []);
+  }, [guruClassesStorageKey, archivedClassesStorageKey, initialClasses, initialArchivedIds]);
 
-  const [activeClassId, setActiveClassId] = useState<string>("mat-8");
+  const [activeClassId, setActiveClassId] = useState<string>(
+    () => (initialClasses || []).find((c) => !(initialArchivedIds || []).includes(c.id))?.id || ""
+  );
   const [isCreateClassModalOpen, setIsCreateClassModalOpen] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
-
-  // State Kelas yang diarsipkan (tersimpan di localStorage)
-  const [archivedClassIds, setArchivedClassIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("thinksy_archived_classes");
-        return stored ? JSON.parse(stored) : [];
-      } catch {}
-    }
-    return [];
-  });
 
   const handleArchiveClass = async (classId: string) => {
     const cleanId = (classId || "").toLowerCase();
 
-    // 1. Pindahkan ke state arsip guru (masuk ke menu Arsip Kelas)
+    // 1. Pindahkan ke state arsip guru (masuk ke menu Arsip Mapel)
     setArchivedClassIds((prev) => {
       const updated = Array.from(new Set([...prev, classId]));
       try {
-        localStorage.setItem("thinksy_archived_classes", JSON.stringify(updated));
+        if (archivedClassesStorageKey) {
+          localStorage.setItem(archivedClassesStorageKey, JSON.stringify(updated));
+        }
       } catch {}
       return updated;
     });
 
-    // 2. Kirim update ke server API agar dicatat di archived_classes.json
+    // 2. Kirim update ke server API agar dicatat ke database (`kelas_aktif_mapel.is_archived = true`)
     try {
       await fetch("/api/classroom/classes", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "archive", classId }),
       });
+      notifyClassUpdated();
     } catch (err) {
       console.warn("[GURU ARCHIVE CLASS ERROR]", err);
     }
@@ -213,7 +173,7 @@ export default function GuruDashboardClient({
       );
     }
 
-    setSuccessToast("Kelas berhasil di-unenroll dan dipindahkan ke Arsip Kelas. Kelas otomatis dicabut dari dashboard siswa.");
+    setSuccessToast("Mapel di-unenroll ke Arsip Mapel. Nilai kuis, ulangan, dan ujian mapel disembunyikan sementara (presensi sekolah tetap terjaga).");
     setTimeout(() => setSuccessToast(null), 4000);
   };
 
@@ -221,7 +181,9 @@ export default function GuruDashboardClient({
     setArchivedClassIds((prev) => {
       const updated = prev.filter((id) => id !== classId);
       try {
-        localStorage.setItem("thinksy_archived_classes", JSON.stringify(updated));
+        if (archivedClassesStorageKey) {
+          localStorage.setItem(archivedClassesStorageKey, JSON.stringify(updated));
+        }
       } catch {}
       return updated;
     });
@@ -232,6 +194,7 @@ export default function GuruDashboardClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "restore", classId }),
       });
+      notifyClassUpdated();
     } catch (err) {
       console.warn("[GURU RESTORE CLASS ERROR]", err);
     }
@@ -248,7 +211,7 @@ export default function GuruDashboardClient({
       } catch {}
     }
 
-    setSuccessToast("Kelas berhasil dipulihkan ke daftar Teaching aktif.");
+    setSuccessToast("Mapel berhasil dipulihkan ke daftar Teaching aktif.");
     setTimeout(() => setSuccessToast(null), 4000);
   };
 
@@ -262,7 +225,9 @@ export default function GuruDashboardClient({
     );
     setClasses(updatedClasses);
     try {
-      localStorage.setItem("thinksy_guru_classes", JSON.stringify(updatedClasses));
+      if (guruClassesStorageKey) {
+        localStorage.setItem(guruClassesStorageKey, JSON.stringify(updatedClasses));
+      }
     } catch {}
 
     setArchivedClassIds((prev) => {
@@ -272,7 +237,9 @@ export default function GuruDashboardClient({
           !cleanId.includes(id?.toLowerCase())
       );
       try {
-        localStorage.setItem("thinksy_archived_classes", JSON.stringify(updated));
+        if (archivedClassesStorageKey) {
+          localStorage.setItem(archivedClassesStorageKey, JSON.stringify(updated));
+        }
       } catch {}
       return updated;
     });
@@ -318,20 +285,35 @@ export default function GuruDashboardClient({
       );
     }
 
-    setSuccessToast("Kelas berhasil dihapus secara permanen dari server dan dashboard siswa.");
+    setSuccessToast("Mapel dan seluruh data asesmen terkait berhasil dihapus permanen (presensi sekolah tetap terjaga).");
     setTimeout(() => setSuccessToast(null), 4000);
   };
 
-  const handleUpdateClass = (updatedClass: any) => {
+  const handleUpdateClass = async (updatedClass: any) => {
     setClasses((prev) => {
       const next = prev.map((c) => (c.id === updatedClass.id ? { ...c, ...updatedClass } : c));
       try {
-        localStorage.setItem("thinksy_guru_classes", JSON.stringify(next));
+        if (guruClassesStorageKey) {
+          localStorage.setItem(guruClassesStorageKey, JSON.stringify(next));
+        }
       } catch {}
       return next;
     });
+    try {
+      await fetch("/api/classroom/classes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          classId: updatedClass.id,
+          updates: updatedClass,
+        }),
+      });
+    } catch (err) {
+      console.warn("[GURU UPDATE CLASS ERROR]", err);
+    }
     notifyClassUpdated();
-    setSuccessToast(`Banner kelas "${updatedClass.name}" berhasil diperbarui.`);
+    setSuccessToast(`Banner mapel "${updatedClass.name}" berhasil diperbarui.`);
     setTimeout(() => setSuccessToast(null), 3500);
   };
 
@@ -455,28 +437,53 @@ export default function GuruDashboardClient({
     };
   }, [router]);
 
-  // Simpan kelas ke localStorage dan server saat ada kelas baru
+  // Simpan mapel baru ke database Supabase (`kelas_aktif_mapel`) dan sinkronkan UI
   const handleCreateClass = async (newClass: NewClassData) => {
-    const updated = [newClass, ...classes];
-    setClasses(updated);
-    setActiveClassId(newClass.id);
+    let savedClass: any = newClass;
 
     try {
-      localStorage.setItem("thinksy_guru_classes", JSON.stringify(updated));
-      // Pastikan kelas baru yang dibuat memiliki daftar bab kosong terlebih dahulu (0 bab)
-      localStorage.setItem(`thinksy_class_babs_${newClass.id}`, JSON.stringify([]));
-
-      // Sinkronkan ke server registry sehingga siswa bisa langsung bergabung & kalender terbarui
-      await fetch("/api/classroom/classes", {
+      const res = await fetch("/api/classroom/classes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newClass),
-      }).catch((err) => console.warn("[SYNC CREATED CLASS TO SERVER]", err));
+        body: JSON.stringify({
+          ...newClass,
+          teacherName,
+          nama_guru: teacherName,
+        }),
+      });
+
+      const resData = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSuccessToast(resData?.error || "Gagal menyimpan mapel baru ke database.");
+        setTimeout(() => setSuccessToast(null), 5000);
+        return;
+      }
+
+      if (resData?.class) {
+        savedClass = resData.class;
+      }
+    } catch (err) {
+      console.warn("[CREATE CLASS DB ERROR]", err);
+      setSuccessToast("Terjadi kesalahan jaringan saat menyimpan mapel ke database.");
+      setTimeout(() => setSuccessToast(null), 5000);
+      return;
+    }
+
+    const updated = [savedClass, ...classes.filter((c) => c.id !== savedClass.id)];
+    setClasses(updated);
+    setActiveClassId(savedClass.id);
+
+    try {
+      if (guruClassesStorageKey) {
+        localStorage.setItem(guruClassesStorageKey, JSON.stringify(updated));
+      }
+      // Pastikan mapel baru yang dibuat memiliki daftar bab kosong terlebih dahulu (0 bab)
+      localStorage.setItem(`thinksy_class_babs_${savedClass.id}`, JSON.stringify([]));
 
       notifyClassUpdated();
       if (typeof window !== "undefined") {
         window.dispatchEvent(
-          new CustomEvent("thinksy_class_created", { detail: { classItem: newClass } })
+          new CustomEvent("thinksy_class_created", { detail: { classItem: savedClass } })
         );
       }
 
@@ -484,17 +491,18 @@ export default function GuruDashboardClient({
       const existingTokens = JSON.parse(
         localStorage.getItem("thinksy_registered_class_codes") || "{}"
       );
-      existingTokens[newClass.subjectCode.toLowerCase()] = {
-        id: newClass.id,
-        nama_kelas: newClass.name,
-        nama_guru: "Ibu Siti Rahmawati, M.Pd.",
-        mata_pelajaran: newClass.mapel,
-        ruang: newClass.room,
-        kode_kelas: newClass.subjectCode.toLowerCase(),
-        banner_color: newClass.themeColor,
-        banner_pattern: newClass.bannerIllustration || "science",
-        bannerPhotoUrl: newClass.bannerPhotoUrl || "",
-        bgGradient: newClass.bgGradient,
+      const tokenKey = String(savedClass.subjectCode || newClass.subjectCode).toLowerCase();
+      existingTokens[tokenKey] = {
+        id: savedClass.id,
+        nama_kelas: savedClass.name,
+        nama_guru: teacherName,
+        mata_pelajaran: savedClass.mapel,
+        ruang: savedClass.room,
+        kode_kelas: tokenKey,
+        banner_color: savedClass.themeColor,
+        banner_pattern: savedClass.bannerIllustration || "science",
+        bannerPhotoUrl: savedClass.bannerPhotoUrl || "",
+        bgGradient: savedClass.bgGradient,
       };
       localStorage.setItem(
         "thinksy_registered_class_codes",
@@ -503,13 +511,14 @@ export default function GuruDashboardClient({
     } catch {}
 
     // Notifikasi sukses
+    const tokenDisplay = String(savedClass.subjectCode || newClass.subjectCode).toUpperCase();
     setSuccessToast(
-      `Kelas "${newClass.name}" berhasil dibuat dengan Token: ${newClass.subjectCode.toUpperCase()}!`
+      `Mapel "${savedClass.name}" berhasil disimpan ke database dengan Token: ${tokenDisplay}!`
     );
     setTimeout(() => setSuccessToast(null), 5000);
 
-    // Langsung arahkan guru ke kelas baru tersebut
-    handleSelectView(newClass.id);
+    // Langsung arahkan guru ke mapel baru tersebut
+    handleSelectView(savedClass.id);
   };
 
   const handleSelectView = (view: GuruClassroomViewMode) => {
@@ -575,7 +584,13 @@ export default function GuruDashboardClient({
         teacherRole={teacherRole}
         schoolName={schoolName}
         onOpenCreateClass={() => setIsCreateClassModalOpen(true)}
-        onOpenCreateTask={() => handleSelectView(activeClassId || "mat-8")}
+        onOpenCreateTask={() => {
+          if (activeClassId) {
+            handleSelectView(activeClassId);
+          } else {
+            setIsCreateClassModalOpen(true);
+          }
+        }}
         onOpenHelp={() => handleSelectView("settings")}
       />
 
@@ -636,7 +651,7 @@ export default function GuruDashboardClient({
           ) : activeView === "calendar" ? (
             <GuruClassroomCalendarView
               classes={classes}
-              onBackToClass={() => handleSelectView(activeClassId || "mat-8")}
+              onBackToClass={() => handleSelectView(activeClassId || "home")}
             />
           ) : activeView === "archived" ? (
             /* Archived Classes View */

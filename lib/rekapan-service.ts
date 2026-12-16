@@ -3,6 +3,7 @@ import path from "path";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAllSharedClasses } from "@/lib/shared-classes";
 import { getStudentJoinedClasses } from "@/lib/student-enrollments";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export type RekapanTabId = "presensi" | "kuis" | "ulangan" | "ujian";
 
@@ -264,16 +265,18 @@ export async function getGuruRekapanData(options?: {
       .order("urutan", { ascending: true });
 
     if (babs) {
-      babRows = options?.sekolahId
+      babRows = (options?.sekolahId
         ? babs.filter(
             (b) => !b.sekolah_id || b.sekolah_id === options.sekolahId
           )
-        : babs;
+        : babs
+      ).filter((b) => !isMapelHidden(b.mapel || "Matematika"));
     }
   } catch {}
 
+  const visibleBabIds = new Set(babRows.map((b) => b.id));
   const quizScoreMap = new Map<string, Map<string, number>>();
-  if (studentIds.length > 0) {
+  if (studentIds.length > 0 && visibleBabIds.size > 0) {
     try {
       const { data: sesiRows } = await adminDb
         .from("sesi")
@@ -283,7 +286,7 @@ export async function getGuruRekapanData(options?: {
         .order("selesai_pada", { ascending: true });
 
       (sesiRows || []).forEach((s: any) => {
-        if (!s.bab_id || s.skor_akhir === null || s.skor_akhir === undefined) {
+        if (!s.bab_id || !visibleBabIds.has(s.bab_id) || s.skor_akhir === null || s.skor_akhir === undefined) {
           return;
         }
         const score = Math.round(Number(s.skor_akhir));
@@ -324,6 +327,7 @@ export async function getGuruRekapanData(options?: {
     if (ujianData) {
       examRows = ujianData.filter((u) => {
         if (deletedUjianIds.has(u.id)) return false;
+        if (isMapelHidden(u.mapel || "Matematika")) return false;
         if (options?.sekolahId && u.sekolah_id && u.sekolah_id !== options.sekolahId) {
           return false;
         }

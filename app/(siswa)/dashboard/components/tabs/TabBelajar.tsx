@@ -940,7 +940,7 @@ export default function TabBelajar({
                             type="button"
                             className="px-3 py-1.5 rounded-lg bg-[#1967D2] group-hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
                           >
-                            <span>{isBab ? "Buka Bab" : "Masuk Kelas"}</span>
+                            <span>{isBab ? "Buka Bab" : "Buka Mapel"}</span>
                             <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                           </button>
                         )}
@@ -1251,15 +1251,15 @@ export default function TabBelajar({
         <div className="flex items-center justify-between px-1">
           <div>
             <h2 className="text-xl sm:text-2xl font-normal text-slate-800 tracking-tight font-sans">
-              Classes
+              Mata Pelajaran
             </h2>
             <p className="text-xs text-slate-500 font-normal">
-              Kelas aktif yang terintegrasi langsung dengan Ruang Belajar Matematika Anda
+              Mapel aktif yang terintegrasi langsung dengan Ruang Belajar Anda
             </p>
           </div>
         </div>
 
-        {/* Classes Grid (Hanya menampilkan kelas yang benar-benar diikuti oleh siswa ini) */}
+        {/* Mapel Grid (Hanya menampilkan mapel yang benar-benar diikuti oleh siswa ini) */}
         {!classesData || classesData.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-10 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 shadow-2xs">
             <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
@@ -1267,10 +1267,10 @@ export default function TabBelajar({
             </div>
             <div className="space-y-1.5">
               <h3 className="text-base font-bold text-slate-800">
-                Belum ada kelas yang diikuti
+                Belum ada mapel yang diikuti
               </h3>
               <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-                Anda belum tergabung ke kelas mana pun. Gunakan kode kelas dari guru untuk bergabung dan mulai belajar.
+                Anda belum tergabung ke mapel mana pun. Gunakan kode mapel dari guru untuk bergabung dan mulai belajar.
               </p>
             </div>
             {onOpenJoinClass && (
@@ -1280,7 +1280,7 @@ export default function TabBelajar({
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer active:scale-95"
               >
                 <Plus className="w-4 h-4" />
-                <span>Gabung ke Kelas</span>
+                <span>Gabung ke Mapel</span>
               </button>
             )}
           </div>
@@ -1300,7 +1300,7 @@ export default function TabBelajar({
             const cardIllustration = cls.banner_pattern || (cls as any).bannerIllustration || (isIpa ? "science" : isCoding ? "tech" : mathTheme.bannerIllustration || "math");
             const cardPhotoUrl = (cls as any).bannerPhotoUrl || (!isIpa && !isCoding ? mathTheme.bannerPhotoUrl : "");
             const cardTitle = cls.nama_kelas || (isIpa ? "IPA (Ilmu Pengetahuan Alam)" : isCoding ? "Coding" : mathTheme.name);
-            const cardTeacher = cls.nama_guru || (isMath ? (mathTheme.teacherName || "Ibu Siti Rahmawati, M.Pd.") : "Ibu Siti Rahmawati, M.Pd.");
+            const cardTeacher = cls.nama_guru || (cls as any).teacherName || (isMath ? (mathTheme.teacherName || "Guru Pengampu") : "Guru Pengampu");
             const subjectKey = cls.mata_pelajaran || cls.nama_kelas || (isIpa ? "IPA" : isCoding ? "Coding" : "Matematika");
 
             const isCoreMath = (cls.id === "mat-8" || cls.id === "class_matematika" || (isMath && !cls.id?.startsWith("class-")));
@@ -1444,7 +1444,7 @@ export default function TabBelajar({
                         </p>
                         {latestMathAnnouncement.comments && latestMathAnnouncement.comments.length > 0 && (
                           <span className="text-[10px] text-blue-600 font-semibold mt-1 inline-block">
-                            💬 {latestMathAnnouncement.comments.length} komentar kelas
+                            💬 {latestMathAnnouncement.comments.length} komentar mapel
                           </span>
                         )}
                       </div>
@@ -1519,7 +1519,7 @@ export default function TabBelajar({
                       e.stopPropagation();
                       setOpenCardMenu(isMenuOpen ? null : cls.id);
                     }}
-                    title="Opsi Kelas"
+                    title="Opsi Mapel"
                     className="p-1.5 rounded-full hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
                   >
                     <MoreVertical className="w-5 h-5" />
@@ -1585,7 +1585,7 @@ export default function TabBelajar({
                             }}
                             className="w-full text-left px-4 py-2 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer text-slate-600 font-medium flex items-center justify-between group/leave"
                           >
-                            <span>{t.leaveClass || (language === "en" ? "Unenroll class" : "Keluar kelas")}</span>
+                            <span>{t.leaveClass || (language === "en" ? "Unenroll subject" : "Keluar dari mapel")}</span>
                             <LogOut className="w-3.5 h-3.5 text-slate-400 group-hover/leave:text-rose-600" />
                           </button>
                         )}
@@ -1626,8 +1626,8 @@ export default function TabBelajar({
 
             <p className="text-xs text-slate-600 leading-relaxed pt-1">
               {language === "en"
-                ? "Your unenroll request will be sent to the class teacher for confirmation. While waiting for approval, you can still access this class."
-                : "Permintaan keluar kelas akan dikirimkan ke guru pengampu untuk dikonfirmasi. Selama menunggu persetujuan guru, Anda tetap dapat mengakses kelas ini."}
+                ? "Your unenroll request will be sent to the subject teacher for confirmation. While waiting for approval, you can still access this subject."
+                : "Permintaan keluar mapel akan dikirimkan ke guru pengampu untuk dikonfirmasi. Selama menunggu persetujuan guru, Anda tetap dapat mengakses mapel ini."}
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">

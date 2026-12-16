@@ -172,7 +172,7 @@ export default function CustomizeBannerModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 font-sans">
-                Sesuaikan Banner & Tampilan Kelas
+                Sesuaikan Banner &amp; Tampilan Mapel
               </h3>
               <p className="text-xs text-slate-500 font-medium">
                 Pilih antara Ikon Ilustrasi Google Classroom atau Unggah Foto Kustom
@@ -473,7 +473,7 @@ export default function CustomizeBannerModal({
             className="px-6 py-2.5 rounded-full text-xs font-bold text-white bg-[#0B57D0] hover:bg-blue-700 transition shadow-sm active:scale-95 flex items-center gap-2 cursor-pointer"
           >
             <Check className="w-4 h-4" />
-            <span>Terapkan Banner ke Kelas</span>
+            <span>Terapkan Banner ke Mapel</span>
           </button>
         </div>
       </div>

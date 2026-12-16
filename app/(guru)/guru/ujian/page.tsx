@@ -6,6 +6,7 @@ import path from "path";
 import GuruLayout from "@/components/guru/GuruLayout";
 import GuruUjianGridClient from "@/components/guru/GuruUjianGridClient";
 import { getExamPackage } from "@/lib/exam-questions-store";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 import { Plus, Sparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,7 @@ export default async function GuruDaftarUjianPage() {
 
   (rawExams || [])
     .filter((e) => {
+      if (isMapelHidden(e.mapel || "Matematika")) return false;
       // Ulangan & ujian hanya seputar Matematika yang ada di class
       const m = (e.mapel || "").toLowerCase();
       const isOther = /ipa|inggris|indonesia|ips|agama|pjok|seni|karakter|literasi/i.test(m);

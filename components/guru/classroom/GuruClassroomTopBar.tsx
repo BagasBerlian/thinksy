@@ -161,7 +161,7 @@ export default function GuruClassroomTopBar({
         setFeedbackToast(
           language === "en"
             ? `Approved: ${req.studentName} has been unenrolled from ${req.className}.`
-            : `Disetujui: ${req.studentName} berhasil dikeluarkan dari kelas ${req.className}.`
+            : `Disetujui: ${req.studentName} berhasil dikeluarkan dari mapel ${req.className}.`
         );
         setTimeout(() => setFeedbackToast(null), 4000);
       }
@@ -224,7 +224,7 @@ export default function GuruClassroomTopBar({
         setFeedbackToast(
           language === "en"
             ? `Rejected: Request for ${req.studentName} was declined.`
-            : `Ditolak: Permintaan keluar kelas ${req.studentName} telah ditolak.`
+            : `Ditolak: Permintaan keluar mapel ${req.studentName} telah ditolak.`
         );
         setTimeout(() => setFeedbackToast(null), 4000);
       }
@@ -327,7 +327,7 @@ export default function GuruClassroomTopBar({
                   <GraduationCap className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <div className="font-bold">Buat Kelas Baru & Token</div>
+                  <div className="font-bold">Buat Mapel Baru & Token</div>
                   <div className="text-[10px] text-slate-400 font-normal">Matematika, IPA, B. Indo, dll.</div>
                 </div>
               </button>
@@ -449,7 +449,7 @@ export default function GuruClassroomTopBar({
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-medium text-slate-700">Kelola Presensi</span>
+                  <span className="text-[11px] font-medium text-slate-700">Atur Presensi Siswa</span>
                 </button>
 
                 <button
@@ -536,7 +536,7 @@ export default function GuruClassroomTopBar({
 
               {/* Subheading: Permintaan Keluar Kelas */}
               <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mt-3 mb-2 px-1">
-                {t.unenrollRequestsHeading || "Permintaan Keluar Kelas"}
+                {t.unenrollRequestsHeading || "Permintaan Keluar Mapel"}
               </div>
 
               {/* Body: List or Empty */}
@@ -546,12 +546,12 @@ export default function GuruClassroomTopBar({
                     <CheckCircle2 className="w-5 h-5 stroke-[2]" />
                   </div>
                   <p className="text-xs font-semibold text-slate-700">
-                    {t.noUnenrollRequests || "Tidak ada permintaan keluar kelas"}
+                    {t.noUnenrollRequests || "Tidak ada permintaan keluar mapel"}
                   </p>
                   <p className="text-[11px] text-slate-400 max-w-[220px]">
                     {language === "en"
                       ? "All student enrollment requests have been handled."
-                      : "Semua status kelas siswa saat ini telah terkelola dengan baik."}
+                      : "Semua status mapel siswa saat ini telah terkelola dengan baik."}
                   </p>
                 </div>
               ) : (
@@ -586,7 +586,7 @@ export default function GuruClassroomTopBar({
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                              {language === "en" ? "Requests to unenroll from " : "Meminta keluar dari kelas "}
+                              {language === "en" ? "Requests to unenroll from " : "Meminta keluar dari mapel "}
                               <span className="font-semibold text-slate-800">{req.className}</span>
                             </p>
                           </div>

@@ -690,7 +690,7 @@ export default function ClassroomCalendarView({
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
                           <Layers className="w-3 h-3" />
                           <span>
-                            Classes:{" "}
+                            Mapel:{" "}
                             {ev.target_class_names && ev.target_class_names.length > 0
                               ? ev.target_class_names.join(", ")
                               : ev.target_class_ids?.join(", ") || ev.mapel || "Terdaftar"}

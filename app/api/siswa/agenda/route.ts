@@ -3,9 +3,11 @@ import { requireApiAuth } from "@/lib/auth/server-guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStudentJoinedClasses } from "@/lib/student-enrollments";
 import {
+  filterAgendasExcludingInactiveClasses,
   filterAgendasForStudent,
   mergeDbAndStoredAgendas,
 } from "@/lib/academic-agendas";
+import { isClassIdentifierHidden } from "@/lib/mapel-lifecycle";
 
 /**
  * Endpoint read-only khusus siswa untuk membaca Agenda Akademik yang ditargetkan
@@ -48,11 +50,14 @@ export async function GET() {
       }
     } catch {}
 
-    const visibleAgendas = filterAgendasForStudent(
-      merged,
-      auth.user.id,
-      enrolledClasses,
-      studentKelasInfo
+    const visibleAgendas = filterAgendasExcludingInactiveClasses(
+      filterAgendasForStudent(
+        merged,
+        auth.user.id,
+        enrolledClasses,
+        studentKelasInfo
+      ),
+      isClassIdentifierHidden
     );
 
     return NextResponse.json({

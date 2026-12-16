@@ -109,7 +109,7 @@ export default function GuruClassroomHomeView({
       navigator.clipboard.writeText(token);
       setCopiedToken(token);
       setTimeout(() => setCopiedToken(null), 2000);
-      showToast("Token kelas disalin ke clipboard!");
+      showToast("Token mapel disalin ke clipboard!");
     } catch {
       setCopiedToken(token);
       setTimeout(() => setCopiedToken(null), 2000);
@@ -136,7 +136,7 @@ export default function GuruClassroomHomeView({
       } catch {}
     }
     setOpenMenuClassId(null);
-    showToast("Kelas berhasil dipindahkan ke Arsip Kelas (Archived classes).");
+    showToast("Mapel berhasil dipindahkan ke Arsip Mapel (Archived Subjects).");
   };
 
   const handleOpenUnenrollModal = (cls: ClassroomHomeClass) => {
@@ -153,7 +153,7 @@ export default function GuruClassroomHomeView({
 
   // Filter visible classes (exclude archived / hidden classes)
   const effectiveArchived =
-    archivedClassIds && archivedClassIds.length > 0 ? archivedClassIds : hiddenClassIds;
+    archivedClassIds !== undefined ? archivedClassIds : hiddenClassIds;
   const visibleClasses = classes.filter((c) => !effectiveArchived.includes(c.id));
 
   return (
@@ -177,7 +177,7 @@ export default function GuruClassroomHomeView({
             Teaching
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Kelas aktif yang Anda ampu sebagai pendidik ({visibleClasses.length} kelas)
+            Mata pelajaran aktif yang Anda ampu sebagai pendidik ({visibleClasses.length} mapel)
           </p>
         </div>
 
@@ -187,10 +187,10 @@ export default function GuruClassroomHomeView({
               type="button"
               onClick={onViewArchived}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer border border-slate-200 active:scale-95"
-              title="Buka halaman Arsip Kelas"
+              title="Buka halaman Arsip Mapel"
             >
               <Archive className="w-3.5 h-3.5 text-slate-600" />
-              <span>Lihat Kelas di Arsip ({effectiveArchived.length})</span>
+              <span>Lihat Mapel di Arsip ({effectiveArchived.length})</span>
             </button>
           )}
 
@@ -200,7 +200,7 @@ export default function GuruClassroomHomeView({
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B57D0] hover:bg-blue-700 text-white font-bold text-xs shadow-xs hover:shadow-md transition active:scale-95 cursor-pointer shrink-0 self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>Buat Kelas Baru & Token</span>
+            <span>Buat Mapel Baru & Token</span>
           </button>
         </div>
       </div>
@@ -215,28 +215,36 @@ export default function GuruClassroomHomeView({
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold text-slate-800">
-              Semua kelas aktif sedang diarsipkan
+              {effectiveArchived.length > 0
+                ? "Semua mapel aktif sedang diarsipkan"
+                : "Belum ada mata pelajaran"}
             </h3>
             <p className="text-xs text-slate-500 max-w-sm">
-              Seluruh kelas aktif telah dipindahkan ke arsip. Anda dapat memulihkannya kapan saja dari menu Arsip.
+              {effectiveArchived.length > 0
+                ? "Seluruh mata pelajaran aktif telah dipindahkan ke arsip. Anda dapat memulihkannya kapan saja dari menu Arsip."
+                : "Anda belum membuat mata pelajaran di sistem. Klik Buat Mapel Baru untuk menambahkan mapel dan membagikan token ke siswa."}
             </p>
           </div>
           <div className="flex items-center gap-3 pt-2">
-            {onViewArchived && (
+            {effectiveArchived.length > 0 && onViewArchived && (
               <button
                 type="button"
                 onClick={onViewArchived}
                 className="px-5 py-2.5 rounded-full bg-[#0B57D0] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
               >
-                Lihat Kelas di Arsip
+                Lihat Mapel di Arsip
               </button>
             )}
             <button
               type="button"
               onClick={onCreateClassClick}
-              className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer border border-slate-200"
+              className={`px-5 py-2.5 rounded-full font-bold text-xs transition cursor-pointer ${
+                effectiveArchived.length > 0
+                  ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
+                  : "bg-[#0B57D0] hover:bg-blue-700 text-white shadow-xs"
+              }`}
             >
-              Buat Kelas Baru
+              Buat Mapel Baru
             </button>
           </div>
         </div>
@@ -294,7 +302,7 @@ export default function GuruClassroomHomeView({
                           setOpenMenuClassId(isMenuOpen ? null : cls.id);
                         }}
                         className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                        title="Menu Opsi Kelas"
+                        title="Menu Opsi Mapel"
                       >
                         <MoreVertical className="w-5 h-5" />
                       </button>
@@ -377,7 +385,7 @@ export default function GuruClassroomHomeView({
                       type="button"
                       onClick={(e) => handleCopy(e, cls.subjectCode)}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-mono font-bold transition cursor-pointer shadow-xs active:scale-95 border border-white/20"
-                      title="Klik untuk menyalin token kelas ke siswa"
+                      title="Klik untuk menyalin token mapel ke siswa"
                     >
                       <span>Token: {cls.subjectCode.toUpperCase()}</span>
                       {isThisCopied ? (
@@ -392,7 +400,7 @@ export default function GuruClassroomHomeView({
                 {/* Card Body */}
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                    {cls.description || "Kelas pembelajaran aktif berbasis AI Sokratik, materi terstruktur, dan ruang latihan mandiri."}
+                    {cls.description || "Mata pelajaran aktif berbasis AI Sokratik, materi terstruktur, dan ruang latihan mandiri."}
                   </p>
 
                   {/* Card Bottom Quick Actions */}
@@ -412,7 +420,7 @@ export default function GuruClassroomHomeView({
                       className="inline-flex items-center gap-1 font-bold text-[#0B57D0] hover:underline cursor-pointer"
                     >
                       <TrendingUp className="w-3.5 h-3.5" />
-                      <span>Buka Kelas</span>
+                      <span>Buka Mapel</span>
                     </button>
                   </div>
                 </div>
@@ -439,7 +447,7 @@ export default function GuruClassroomHomeView({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <ArrowUpDown className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-base">Move Class</h3>
+                <h3 className="font-bold text-slate-900 text-base">Pindahkan Urutan Mapel</h3>
               </div>
               <button onClick={() => setIsMoveModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-5 h-5" />
@@ -447,14 +455,14 @@ export default function GuruClassroomHomeView({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Atur posisi tampilan kartu kelas <strong>{selectedClassForMove.name}</strong> di dashboard pengampu Anda:
+              Atur posisi tampilan kartu mapel <strong>{selectedClassForMove.name}</strong> di dashboard pengampu Anda:
             </p>
 
             <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => {
-                  showToast(`Kelas ${selectedClassForMove.name} dipindahkan ke posisi paling atas.`);
+                  showToast(`Mapel ${selectedClassForMove.name} dipindahkan ke posisi paling atas.`);
                   setIsMoveModalOpen(false);
                 }}
                 className="w-full p-3 rounded-2xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left text-xs font-bold text-slate-800 transition cursor-pointer flex items-center justify-between"
@@ -466,7 +474,7 @@ export default function GuruClassroomHomeView({
               <button
                 type="button"
                 onClick={() => {
-                  showToast(`Posisi kelas ${selectedClassForMove.name} diperbarui.`);
+                  showToast(`Posisi mapel ${selectedClassForMove.name} diperbarui.`);
                   setIsMoveModalOpen(false);
                 }}
                 className="w-full p-3 rounded-2xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left text-xs font-bold text-slate-800 transition cursor-pointer flex items-center justify-between"
@@ -502,7 +510,7 @@ export default function GuruClassroomHomeView({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <UserMinus className="w-5 h-5 text-rose-600" />
-                <h3 className="font-bold text-slate-900 text-base">Unenroll dari Kelas</h3>
+                <h3 className="font-bold text-slate-900 text-base">Unenroll dari Mapel</h3>
               </div>
               <button onClick={() => setIsUnenrollModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-5 h-5" />
@@ -512,15 +520,16 @@ export default function GuruClassroomHomeView({
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl space-y-2">
               <p className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                 <Archive className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Pindahkan Kelas ke Arsip (Archived classes)</span>
+                <span>Pindahkan Mapel ke Arsip (Archived Subjects)</span>
               </p>
               <p className="text-[11px] text-amber-800 leading-relaxed">
-                Apakah Anda yakin ingin membatalkan pengampuan (unenroll) kelas <strong>{selectedClassForUnenroll.name}</strong>?
+                Apakah Anda yakin ingin membatalkan pengampuan (unenroll) mapel <strong>{selectedClassForUnenroll.name}</strong>?
               </p>
               <ul className="text-[11px] text-amber-900 list-disc list-inside space-y-1 pt-1">
-                <li>Kelas akan dipindahkan ke menu <strong>Arsip Kelas</strong>.</li>
-                <li><strong>Di dashboard siswa, kelas ini seketika tidak akan ada lagi</strong>.</li>
-                <li>Untuk menghapus permanen, Anda dapat membukanya nanti di menu Arsip Kelas.</li>
+                <li>Mapel akan dipindahkan ke menu <strong>Arsip Mapel</strong>.</li>
+                <li>Data terkait mapel (nilai kuis, ulangan, ujian, dan agenda mapel) ikut disembunyikan sementara (soft delete), <strong>kecuali presensi sekolah tetap terjaga</strong>.</li>
+                <li><strong>Di dashboard siswa, mapel ini seketika tidak akan ada lagi</strong>.</li>
+                <li>Jika dipulihkan dari Arsip Mapel, seluruh data nilai &amp; materi kembali tampil. Jika dihapus permanen di Arsip, seluruh data asesmen mapel tersebut ikut terhapus permanen.</li>
               </ul>
             </div>
 
@@ -537,7 +546,7 @@ export default function GuruClassroomHomeView({
                 onClick={() => {
                   handleHideClass(selectedClassForUnenroll.id);
                   setIsUnenrollModalOpen(false);
-                  showToast(`Kelas ${selectedClassForUnenroll.name} berhasil di-unenroll dan dipindahkan ke Arsip.`);
+                  showToast(`Mapel ${selectedClassForUnenroll.name} berhasil di-unenroll dan dipindahkan ke Arsip.`);
                 }}
                 className="px-5 py-2.5 rounded-xl bg-[#0B57D0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer active:scale-95 flex items-center gap-1.5"
               >
@@ -570,7 +579,7 @@ export default function GuruClassroomHomeView({
             </div>
 
             <p className="text-xs text-slate-600">
-              Laporkan masalah, penyalahgunaan token kelas, atau kendala konten pada kelas <strong>{selectedClassForReport.name}</strong> ke Administrator:
+              Laporkan masalah, penyalahgunaan token mapel, atau kendala konten pada mapel <strong>{selectedClassForReport.name}</strong> ke Administrator:
             </p>
 
             <div className="space-y-3">
@@ -583,7 +592,7 @@ export default function GuruClassroomHomeView({
                 >
                   <option value="Spam atau konten tidak pantas">Spam atau konten tidak pantas</option>
                   <option value="Pelanggaran privasi data siswa">Pelanggaran privasi data siswa</option>
-                  <option value="Kendala sinkronisasi token kelas">Kendala sinkronisasi token kelas</option>
+                  <option value="Kendala sinkronisasi token mapel">Kendala sinkronisasi token mapel</option>
                   <option value="Lainnya">Lainnya</option>
                 </select>
               </div>
@@ -650,7 +659,7 @@ export default function GuruClassroomHomeView({
             if (onUpdateClass) {
               onUpdateClass(updated);
             }
-            showToast(`Banner kelas "${customizingClass.name}" berhasil diperbarui!`);
+            showToast(`Banner mapel "${customizingClass.name}" berhasil diperbarui!`);
             setCustomizingClass(null);
           }}
         />

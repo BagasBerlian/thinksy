@@ -395,11 +395,11 @@ export default function CreateClassModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!className.trim()) {
-      setErrorMsg("Nama kelas wajib diisi!");
+      setErrorMsg("Nama mapel wajib diisi!");
       return;
     }
     if (!classToken.trim()) {
-      setErrorMsg("Token kelas wajib diisi!");
+      setErrorMsg("Token mapel wajib diisi!");
       return;
     }
 
@@ -444,8 +444,8 @@ export default function CreateClassModal({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            judul: `Rilis Kelas: ${newClass.name}`,
-            deskripsi: `Pembukaan kelas ${newClass.name} (${newClass.section}).`,
+            judul: `Rilis Mapel: ${newClass.name}`,
+            deskripsi: `Pembukaan mata pelajaran ${newClass.name} (${newClass.section}).`,
             kategori: "kbm",
             tanggal: datePart,
             jam_mulai: jamStr,
@@ -481,10 +481,10 @@ export default function CreateClassModal({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                Buat Kelas Baru & Token
+                Buat Mapel Baru &amp; Token
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                Ketik nama mapel untuk melihat rekomendasi, atur ruang, dan bagikan token kelas ke siswa
+                Ketik nama mapel untuk melihat rekomendasi, atur ruang, dan bagikan token mapel ke siswa
               </p>
             </div>
           </div>
@@ -512,7 +512,7 @@ export default function CreateClassModal({
             <div className="relative" ref={searchContainerRef}>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-700">
-                  Nama Kelas / Mata Pelajaran <span className="text-red-500">*</span>
+                  Nama Mata Pelajaran (Mapel) <span className="text-red-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -602,7 +602,7 @@ export default function CreateClassModal({
                       <div className="p-4 text-center text-xs text-slate-500 space-y-1">
                         <p className="font-semibold text-slate-700">Tidak ada rekomendasi mata pelajaran yang cocok.</p>
                         <p className="text-[11px] text-slate-400">
-                          Anda dapat tetap melanjutkan dengan nama &quot;{className}&quot; untuk kelas kustom.
+                          Anda dapat tetap melanjutkan dengan nama &quot;{className}&quot; untuk mapel kustom.
                         </p>
                       </div>
                     )}
@@ -652,7 +652,7 @@ export default function CreateClassModal({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold text-[#0B57D0] uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4" />
-                <span>Token Gabung Kelas Siswa</span>
+                <span>Token Gabung Mapel Siswa</span>
               </div>
               <span className="text-[11px] text-blue-700 font-medium">
                 Otomatis Dibuat
@@ -665,7 +665,7 @@ export default function CreateClassModal({
                   type="text"
                   value={classToken}
                   onChange={(e) => setClassToken(e.target.value.toLowerCase())}
-                  placeholder="token-kelas"
+                  placeholder="token-mapel"
                   className="font-mono text-lg sm:text-xl font-black text-[#0B57D0] tracking-wider bg-transparent outline-none w-full"
                 />
               </div>
@@ -706,7 +706,7 @@ export default function CreateClassModal({
             </div>
 
             <p className="text-[11px] text-blue-900/80 leading-relaxed font-medium">
-              💡 <strong>Cara Kerja:</strong> Berikan token ini kepada siswa. Siswa dapat memasukkan token ini pada tombol <strong>&quot;+&quot; &gt; Gabung ke kelas</strong> di dashboard siswa mereka untuk terdaftar langsung ke kelas ini.
+              💡 <strong>Cara Kerja:</strong> Berikan token ini kepada siswa. Siswa dapat memasukkan token ini pada tombol <strong>&quot;+&quot; &gt; Gabung ke Mapel</strong> di dashboard siswa mereka untuk terdaftar langsung ke mapel ini.
             </p>
           </div>
 
@@ -715,7 +715,7 @@ export default function CreateClassModal({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5 text-blue-600" />
-                <span>Kustomisasi Banner & Tampilan Kelas</span>
+                <span>Kustomisasi Banner &amp; Tampilan Mapel</span>
               </label>
 
               <span className="text-[11px] font-bold text-slate-700 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 shadow-2xs">
@@ -749,7 +749,7 @@ export default function CreateClassModal({
                   </div>
 
                   <h4 className="text-base sm:text-lg font-black tracking-tight text-white drop-shadow-xs truncate max-w-xs sm:max-w-md">
-                    {className || "Nama Kelas Baru"}
+                    {className || "Nama Mapel Baru"}
                   </h4>
 
                   <p className="text-[11px] text-white/90 font-medium mt-0.5 truncate">
@@ -941,13 +941,13 @@ export default function CreateClassModal({
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    Jadwalkan Rilis Kelas (Due Soon)
+                    Jadwalkan Rilis Mapel (Due Soon)
                     <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-100 text-amber-700">
                       Opsional
                     </span>
                   </h4>
                   <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5">
-                    Kelas akan tampil di dashboard siswa dalam status abu-abu (terkunci), dan otomatis bisa diakses saat tanggal/jam rilis tiba.
+                    Mapel akan tampil di dashboard siswa dalam status abu-abu (terkunci), dan otomatis bisa diakses saat tanggal/jam rilis tiba.
                   </p>
                 </div>
               </div>
@@ -1035,7 +1035,7 @@ export default function CreateClassModal({
                     onChange={(e) => setScheduleToCalendar(e.target.checked)}
                     className="rounded border-slate-300 text-[#0B57D0]"
                   />
-                  <span>Agendakan juga rilis kelas ini ke Kalender Akademik</span>
+                  <span>Agendakan juga rilis mapel ini ke Kalender Akademik</span>
                 </label>
               </div>
             )}
@@ -1057,7 +1057,7 @@ export default function CreateClassModal({
               className="px-6 py-2.5 rounded-full text-xs font-bold text-white bg-[#0B57D0] hover:bg-blue-700 transition shadow-sm active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <GraduationCap className="w-4 h-4" />
-              <span>{isSubmitting ? "Membuat Kelas..." : "Buat Kelas & Aktifkan Token"}</span>
+              <span>{isSubmitting ? "Membuat Mapel..." : "Buat Mapel & Aktifkan Token"}</span>
             </button>
           </div>
         </form>

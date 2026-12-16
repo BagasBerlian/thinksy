@@ -92,7 +92,7 @@ function toSnapshot(cls: SharedClassRecord): StudentClassSnapshot {
   return {
     id: cls.id,
     nama_kelas: cls.nama_kelas || cls.name,
-    nama_guru: cls.nama_guru || cls.teacherName || "Ibu Siti Rahmawati, M.Pd.",
+    nama_guru: cls.nama_guru || cls.teacherName || "Guru Pengampu",
     foto_guru: "/images/foto-guru.jpg",
     mata_pelajaran: cls.mata_pelajaran || cls.mapel,
     ruang: cls.ruang || cls.room || "Ruang Kelas",

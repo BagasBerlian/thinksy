@@ -33,6 +33,7 @@ const ARCHIVED_CLASSES_FILE = path.join(DATA_DIR, "archived_classes.json");
 export interface ArchivedClassRecord {
   id: string;
   name?: string;
+  mapel?: string;
   subjectCode?: string;
   kode_kelas?: string;
   archivedAt: string;
@@ -88,12 +89,14 @@ export function archiveSharedClass(classIdOrCode: string): boolean {
   const matchedId = target ? target.id : classIdOrCode;
   const targetCode = target?.subjectCode || target?.kode_kelas;
   const targetName = target?.name || target?.nama_kelas;
+  const targetMapel = target?.mapel || target?.mata_pelajaran || targetName;
 
   try {
     const existing = getArchivedClassRecords();
     const newRecord: ArchivedClassRecord = {
       id: matchedId,
       name: targetName,
+      mapel: targetMapel,
       subjectCode: targetCode || (clean.length < 15 ? clean : undefined),
       kode_kelas: targetCode || (clean.length < 15 ? clean : undefined),
       archivedAt: new Date().toISOString(),
@@ -142,6 +145,7 @@ export function restoreSharedClass(classIdOrCode: string): boolean {
 export interface DeletedClassRecord {
   id: string;
   name?: string;
+  mapel?: string;
   subjectCode?: string;
   kode_kelas?: string;
   deletedAt: string;
@@ -278,9 +282,58 @@ export function getAllSharedClasses(): SharedClassRecord[] {
   return inMemoryClasses.filter((c) => !isClassDeleted(c.id));
 }
 
-export function deleteSharedClass(classIdOrToken: string): boolean {
+export function findClassRecordInAnyStore(
+  classIdOrToken: string
+): {
+  id: string;
+  name?: string;
+  mapel?: string;
+  subjectCode?: string;
+  kode_kelas?: string;
+} | null {
+  if (!classIdOrToken) return null;
+  const clean = classIdOrToken.toLowerCase().trim();
+  const active = getAllSharedClasses().find(
+    (c) =>
+      c.id.toLowerCase() === clean ||
+      (c.subjectCode && c.subjectCode.toLowerCase() === clean) ||
+      (c.kode_kelas && c.kode_kelas.toLowerCase() === clean) ||
+      (c.name && c.name.toLowerCase() === clean)
+  );
+  if (active) {
+    return {
+      id: active.id,
+      name: active.name || active.nama_kelas,
+      mapel: active.mapel || active.mata_pelajaran,
+      subjectCode: active.subjectCode,
+      kode_kelas: active.kode_kelas,
+    };
+  }
+  const archived = getArchivedClassRecords().find(
+    (a) =>
+      a.id.toLowerCase() === clean ||
+      (a.subjectCode && a.subjectCode.toLowerCase() === clean) ||
+      (a.kode_kelas && a.kode_kelas.toLowerCase() === clean) ||
+      (a.name && a.name.toLowerCase() === clean)
+  );
+  if (archived) return archived;
+
+  const deleted = getDeletedClassRecords().find(
+    (d) =>
+      d.id.toLowerCase() === clean ||
+      (d.subjectCode && d.subjectCode.toLowerCase() === clean) ||
+      (d.kode_kelas && d.kode_kelas.toLowerCase() === clean) ||
+      (d.name && d.name.toLowerCase() === clean)
+  );
+  return deleted || null;
+}
+
+export function deleteSharedClassWithMeta(classIdOrToken: string): {
+  deleted: boolean;
+  deletedRecord: DeletedClassRecord | null;
+} {
   ensureDataFile();
-  if (!classIdOrToken) return false;
+  if (!classIdOrToken) return { deleted: false, deletedRecord: null };
   const clean = classIdOrToken.toLowerCase().trim();
 
   // 1. Ambil data saat ini
@@ -303,9 +356,19 @@ export function deleteSharedClass(classIdOrToken: string): boolean {
       (clean.includes("mat") && (c.id.includes("mat") || c.mapel.toLowerCase().includes("mat")))
   );
 
-  const matchedId = target ? target.id : classIdOrToken;
-  const targetCode = target?.subjectCode || target?.kode_kelas;
-  const targetName = target?.name || target?.nama_kelas;
+  const archivedFallback = !target
+    ? getArchivedClassRecords().find(
+        (a) =>
+          a.id.toLowerCase() === clean ||
+          (a.subjectCode && a.subjectCode.toLowerCase() === clean) ||
+          (a.kode_kelas && a.kode_kelas.toLowerCase() === clean)
+      )
+    : undefined;
+
+  const matchedId = target ? target.id : archivedFallback?.id || classIdOrToken;
+  const targetCode = target?.subjectCode || target?.kode_kelas || archivedFallback?.subjectCode || archivedFallback?.kode_kelas;
+  const targetName = target?.name || target?.nama_kelas || archivedFallback?.name;
+  const targetMapel = target?.mapel || target?.mata_pelajaran || archivedFallback?.mapel || targetName;
 
   // 2. Filter keluar kelas yang dihapus
   const updatedList = current.filter((c) => {
@@ -323,16 +386,17 @@ export function deleteSharedClass(classIdOrToken: string): boolean {
   }
 
   // 3. Rekam ke data/deleted_classes.json
+  const newRecord: DeletedClassRecord = {
+    id: matchedId,
+    name: targetName,
+    mapel: targetMapel,
+    subjectCode: targetCode || (clean.length < 15 ? clean : undefined),
+    kode_kelas: targetCode || (clean.length < 15 ? clean : undefined),
+    deletedAt: new Date().toISOString(),
+  };
+
   try {
     const existingDeleted = getDeletedClassRecords();
-    const newRecord: DeletedClassRecord = {
-      id: matchedId,
-      name: targetName,
-      subjectCode: targetCode || (clean.length < 15 ? clean : undefined),
-      kode_kelas: targetCode || (clean.length < 15 ? clean : undefined),
-      deletedAt: new Date().toISOString(),
-    };
-
     const nextDeleted = [
       newRecord,
       ...existingDeleted.filter(
@@ -383,7 +447,11 @@ export function deleteSharedClass(classIdOrToken: string): boolean {
     console.warn("[SHARED CLASSES] Gagal update unenroll requests pasca delete:", err);
   }
 
-  return true;
+  return { deleted: true, deletedRecord: newRecord };
+}
+
+export function deleteSharedClass(classIdOrToken: string): boolean {
+  return deleteSharedClassWithMeta(classIdOrToken).deleted;
 }
 
 export function saveSharedClass(newClass: Partial<SharedClassRecord>): SharedClassRecord {
@@ -413,8 +481,8 @@ export function saveSharedClass(newClass: Partial<SharedClassRecord>): SharedCla
     bannerIllustration: newClass.bannerIllustration || (mapel.toLowerCase().includes("ipa") ? "science" : "math"),
     banner_pattern: newClass.bannerIllustration || (mapel.toLowerCase().includes("ipa") ? "science" : "matematika"),
     bannerPhotoUrl: newClass.bannerPhotoUrl || "",
-    teacherName: newClass.teacherName || newClass.nama_guru || "Ibu Siti Rahmawati, M.Pd.",
-    nama_guru: newClass.teacherName || newClass.nama_guru || "Ibu Siti Rahmawati, M.Pd.",
+    teacherName: newClass.teacherName || newClass.nama_guru || "Guru Pengampu",
+    nama_guru: newClass.teacherName || newClass.nama_guru || "Guru Pengampu",
     studentCount: newClass.studentCount || 0,
     description: newClass.description || `Kelas pembelajaran aktif berbasis AI Sokratik materi ${mapel}.`,
   };

@@ -25,6 +25,7 @@ import {
   ArrowLeft,
   Check,
   Phone,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -53,15 +54,18 @@ const PRESET_AVATARS = [
   },
   {
     id: "avatar-ai",
-    label: "Pelajar AI",
-    sublabel: "Digital Avatar",
+    label: "Avatar Netral",
+    sublabel: "Alternatif",
     gender: "Netral",
     src: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
   },
 ];
 
+const INPUT_BASE_CLASS =
+  "w-full pl-10 pr-4 py-2.5 sm:py-3 bg-slate-50/60 hover:bg-slate-50 border border-slate-200 focus:border-[#0B1A2E] focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-colors";
+
 /**
- * Deteksi cerdas gender berdasarkan nama Indonesia.
+ * Deteksi gender awal untuk menyesuaikan preset pasfoto default sebelum user memilih manual.
  */
 function detectGenderFromName(name: string): "Perempuan" | "Laki-laki" | null {
   const n = name.toLowerCase().trim();
@@ -73,7 +77,7 @@ function detectGenderFromName(name: string): "Perempuan" | "Laki-laki" | null {
     "indah", "dwi", "lestari", "nia", "mega", "nadia", "tasya", "bella", "bunga",
     "zahra", "nayla", "salsa", "salsabila", "kartika", "anggun", "mutia", "intan",
     "rani", "amalia", "widya", "retno", "safitri", "tiara", "cantika", "hanifah",
-    "nanoka", "heffa", "agneisca", "alyssa", "khansa", "salma", "syifa", "nabila"
+    "nanoka", "heffa", "agneisca", "alyssa", "khansa", "salma", "syifa", "nabila",
   ];
 
   const maleKeywords = [
@@ -81,7 +85,7 @@ function detectGenderFromName(name: string): "Perempuan" | "Laki-laki" | null {
     "bayu", "pratama", "rizky", "reza", "dani", "adi", "aditya", "agus", "wahyu",
     "fajar", "ilham", "arif", "yoga", "rendi", "hendra", "joko", "anton", "ferdi",
     "alif", "bilal", "daffa", "raka", "bagus", "gilang", "arya", "hafiz", "kevin",
-    "aldo", "doni", "eko", "putra", "raditya", "rafli", "zidan", "syahrul"
+    "aldo", "doni", "eko", "putra", "raditya", "rafli", "zidan", "syahrul",
   ];
 
   const words = n.split(/\s+/);
@@ -110,16 +114,15 @@ function DaftarFormContent() {
   const queryEmail = searchParams.get("email") || "";
   const initialGender = queryNama ? detectGenderFromName(queryNama) : null;
 
-  // Step state: 1 = Form Pendaftaran, 2 = Pembuatan Profile Foto
+  // Step state: 1 = Form Pendaftaran, 2 = Pasfoto Profil
   const [step, setStep] = useState<1 | 2>(1);
 
   // Form Fields State
   const [namaLengkap, setNamaLengkap] = useState(queryNama);
-  const [jenisKelamin, setJenisKelamin] = useState<"Laki-laki" | "Perempuan">(initialGender || "Laki-laki");
-  const [isGenderManual, setIsGenderManual] = useState(false);
-  const [detectedGenderHint, setDetectedGenderHint] = useState<string | null>(
-    initialGender ? `Terdeteksi: ${initialGender === "Perempuan" ? "Siswi Putri 🌸" : "Siswa Putra 👔"}` : null
+  const [jenisKelamin, setJenisKelamin] = useState<"Laki-laki" | "Perempuan">(
+    initialGender || "Laki-laki"
   );
+  const [isGenderManual, setIsGenderManual] = useState(false);
 
   const [tempatLahir, setTempatLahir] = useState("");
   const [tanggalLahir, setTanggalLahir] = useState("");
@@ -138,11 +141,10 @@ function DaftarFormContent() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Foto Profil State (Default draft disesuaikan dengan jenis kelamin)
+  // Foto Profil State
   const [selectedPhoto, setSelectedPhoto] = useState<string>(
     initialGender === "Perempuan" ? FEMALE_STUDENT_PHOTO : DEFAULT_STUDENT_PHOTO
   );
-  const [customPhotoPreview, setCustomPhotoPreview] = useState<string | null>(null);
   const [hasCustomPhotoSelected, setHasCustomPhotoSelected] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -156,8 +158,17 @@ function DaftarFormContent() {
   const [submitPhase, setSubmitPhase] = useState<"idle" | "saving" | "redirecting">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [showOAuthToast, setShowOAuthToast] = useState(isFromOAuthUnregistered);
 
-  // Handler nama lengkap berubah -> Deteksi cerdas gender & penyesuaian draft profil
+  useEffect(() => {
+    if (!showOAuthToast) return;
+    const timer = setTimeout(() => {
+      setShowOAuthToast(false);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [showOAuthToast]);
+
+  // Handler nama lengkap berubah -> penyesuaian diam-diam preset pasfoto sesuai nama
   const handleNameChange = (val: string) => {
     setNamaLengkap(val);
     setErrorMessage(null);
@@ -166,13 +177,9 @@ function DaftarFormContent() {
       const detected = detectGenderFromName(val);
       if (detected) {
         setJenisKelamin(detected);
-        setDetectedGenderHint(`Terdeteksi: ${detected === "Perempuan" ? "Siswi Putri 🌸" : "Siswa Putra 👔"}`);
-        // Jika belum memilih foto kustom sendiri, sesuaikan draft foto profil
         if (!hasCustomPhotoSelected) {
           setSelectedPhoto(detected === "Perempuan" ? FEMALE_STUDENT_PHOTO : DEFAULT_STUDENT_PHOTO);
         }
-      } else {
-        setDetectedGenderHint(null);
       }
     }
   };
@@ -181,10 +188,8 @@ function DaftarFormContent() {
   const handleGenderSelect = (gender: "Laki-laki" | "Perempuan") => {
     setIsGenderManual(true);
     setJenisKelamin(gender);
-    setDetectedGenderHint(null);
     setErrorMessage(null);
 
-    // Sesuaikan draft pasfoto profil jika belum upload foto sendiri
     if (!hasCustomPhotoSelected) {
       setSelectedPhoto(gender === "Perempuan" ? FEMALE_STUDENT_PHOTO : DEFAULT_STUDENT_PHOTO);
     }
@@ -208,7 +213,7 @@ function DaftarFormContent() {
         if (data.exists && data.hasProfile) {
           setAlreadyRegisteredUser(cleanEmail);
           setErrorMessage(
-            "Email ini sudah terdaftar dan sudah memiliki profil. 1 akun hanya dapat digunakan oleh 1 pengguna. Silakan masuk melalui jalur login."
+            "Email ini sudah terdaftar dan sudah memiliki profil. Silakan masuk melalui halaman login."
           );
           return true;
         }
@@ -242,7 +247,6 @@ function DaftarFormContent() {
         }));
         setSekolahOptions(mapped);
 
-        // Otomatis cocokan ID jika ketikan persis sama dengan nama sekolah di database
         const qNorm = queryText.trim().toLowerCase();
         if (qNorm) {
           const exact = mapped.find((opt) => opt.label.toLowerCase() === qNorm);
@@ -281,7 +285,6 @@ function DaftarFormContent() {
           }));
           setKelasOptions(mapped);
 
-          // Otomatis cocokan ID jika ketikan persis sama dengan nama kelas di database
           const qNorm = queryText.trim().toLowerCase();
           if (qNorm) {
             const exact = mapped.find((opt) => opt.label.toLowerCase() === qNorm);
@@ -315,7 +318,7 @@ function DaftarFormContent() {
     return () => clearTimeout(timer);
   }, [namaKelas, selectedSekolahId, fetchKelasRecommendations]);
 
-  // Handler validasi Step 1 dan lanjut ke Step 2 (Pembuatan Profile Foto)
+  // Handler validasi Step 1 dan lanjut ke Step 2
   const handleProceedToPhotoStep = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -331,7 +334,7 @@ function DaftarFormContent() {
         (s) => s.label.toLowerCase() === asalSekolah.trim().toLowerCase()
       );
     if (!exactSekolah) {
-      setErrorMessage("Silakan pilih Asal Sekolah dari daftar rekomendasi database yang tersedia.");
+      setErrorMessage("Silakan pilih Asal Sekolah dari daftar yang tersedia.");
       return;
     }
     if (selectedSekolahId !== exactSekolah.id) {
@@ -350,7 +353,7 @@ function DaftarFormContent() {
         (k) => k.label.toLowerCase() === namaKelas.trim().toLowerCase()
       );
     if (!exactKelas) {
-      setErrorMessage("Silakan pilih Kelas dari daftar rekomendasi database yang tersedia.");
+      setErrorMessage("Silakan pilih Kelas dari daftar yang tersedia.");
       return;
     }
     if (selectedKelasId !== exactKelas.id) {
@@ -378,30 +381,29 @@ function DaftarFormContent() {
       return;
     }
 
-    // Periksa status akun: 1 akun hanya 1 pengguna
     const isAlready = await checkEmailAccountStatus(email);
     if (isAlready) {
       return;
     }
 
-    // Pastikan foto profil draft default terpasang sesuai jenis kelamin jika belum disetel
     if (!hasCustomPhotoSelected) {
-      setSelectedPhoto(jenisKelamin === "Perempuan" ? FEMALE_STUDENT_PHOTO : DEFAULT_STUDENT_PHOTO);
+      setSelectedPhoto(
+        jenisKelamin === "Perempuan" ? FEMALE_STUDENT_PHOTO : DEFAULT_STUDENT_PHOTO
+      );
     }
 
-    // Lanjut ke Step 2 (Pembuatan Profile Foto)
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Helper kompres pasfoto di browser ke canvas agar ukuran file ringan (< 50KB) & kilat dikirim
+  // Kompres pasfoto di browser agar ringan dikirim
   const compressImage = (file: File): Promise<string> => {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 400; // Pasfoto resolusi optimal
+          const maxDim = 400;
           let width = img.width;
           let height = img.height;
 
@@ -438,7 +440,7 @@ function DaftarFormContent() {
     });
   };
 
-  // Handler upload foto custom dari perangkat dengan kompresi otomatis
+  // Handler upload foto custom dari perangkat
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -448,14 +450,12 @@ function DaftarFormContent() {
       }
       try {
         const compressedBase64 = await compressImage(file);
-        setCustomPhotoPreview(compressedBase64);
         setSelectedPhoto(compressedBase64);
         setHasCustomPhotoSelected(true);
       } catch {
         const reader = new FileReader();
         reader.onloadend = () => {
           const base64String = reader.result as string;
-          setCustomPhotoPreview(base64String);
           setSelectedPhoto(base64String);
           setHasCustomPhotoSelected(true);
         };
@@ -499,7 +499,6 @@ function DaftarFormContent() {
           return;
         }
 
-        // Simpan ke local storage agar profil siswa langsung aktif & terisi
         saveStoredStudentProfile({
           nama_lengkap: namaLengkap.trim(),
           nama_kelas: namaKelas,
@@ -540,217 +539,163 @@ function DaftarFormContent() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#081220] font-sans antialiased text-slate-800 selection:bg-blue-600 selection:text-white">
-      {/* ======================================================== */}
-      {/* SISI KIRI: BRANDING & 3D HERO VISUAL PALLETE THINKSY     */}
-      {/* ======================================================== */}
-      <div className="lg:w-1/2 min-h-full relative flex flex-col justify-between p-8 sm:p-12 lg:p-16 bg-gradient-to-br from-[#0B1A2E] via-[#0D2342] to-[#071324] text-white overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800/80">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(#1E3A8A_1px,transparent_1px)] [background-size:24px_24px] opacity-20 pointer-events-none" />
+    <div className="min-h-screen w-full bg-[#F8FAFC] flex flex-col items-center justify-center py-8 sm:py-12 px-4 sm:px-6 font-sans antialiased text-slate-800">
+      {/* Toast Notifikasi Pojok Kanan Atas: Akun OAuth Belum Terdaftar */}
+      {showOAuthToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 right-4 left-4 sm:left-auto sm:w-[380px] z-50 bg-white border border-slate-200 shadow-lg rounded-xl p-4 animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-slate-900">
+                Akun Belum Terdaftar
+              </p>
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                Akun ({email || "Google / GitHub"}) belum aktif di Thinksy. Silakan lengkapi
+                formulir pendaftaran di bawah ini.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowOAuthToast(false)}
+              aria-label="Tutup notifikasi"
+              className="w-6 h-6 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
-        {/* Header Logo Thinksy */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-2 shadow-xl shadow-blue-900/30 flex items-center justify-center">
+      <div className="w-full max-w-[560px] flex flex-col items-center">
+        {/* Header Brand Seragam dengan /masuk */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="inline-flex items-center justify-center w-14 h-14 mb-2.5">
             <img
               src="/logo.png"
               alt="Thinksy Logo"
-              className="w-full h-full object-contain filter drop-shadow"
+              className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-2xl font-extrabold tracking-tight text-white font-sans">
-            Thinksy
-          </span>
-        </div>
-
-        {/* Centerpiece Hero 3D Illustration & Headlines */}
-        <div className="relative z-10 my-auto py-8 sm:py-12 flex flex-col items-center text-center max-w-lg mx-auto">
-          <div className="relative w-full max-w-[340px] sm:max-w-[400px] aspect-[4/3] mb-8 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(8,20,40,0.6)] border border-white/10 group">
-            <img
-              src="/images/thinksy-hero.jpg"
-              alt="Mulai Perjalanan Belajarmu - Thinksy"
-              className="w-full h-full object-cover transform transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1A2E]/80 via-transparent to-transparent pointer-events-none" />
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white mb-3">
-            Mulai Perjalanan Belajarmu
-          </h2>
-          <p className="text-sm sm:text-base text-slate-300/90 leading-relaxed font-normal max-w-md">
-            Satu akun resmi untuk satu siswa. Data pendaftaran Anda langsung membentuk profil digital dan Kartu Pelajar terverifikasi.
+          <h1 className="text-2xl font-bold text-[#0B1A2E] tracking-tight">Thinksy</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Buat akun siswa untuk mulai belajar dan mengakses kelas.
           </p>
         </div>
 
-        {/* Footer Sisi Kiri */}
-        <div className="relative z-10 pt-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2 border-t border-white/10">
-          <span>&copy; {new Date().getFullYear()} Thinksy Education. Hak Cipta Dilindungi.</span>
-          <div className="flex items-center gap-4 text-slate-400 text-xs">
-            <span className="hover:text-white cursor-pointer transition-colors">Bantuan</span>
-            <span>•</span>
-            <span className="hover:text-white cursor-pointer transition-colors">Privasi</span>
-            <span>•</span>
-            <span className="hover:text-white cursor-pointer transition-colors">Syarat Ketentuan</span>
-          </div>
-        </div>
-      </div>
-
-      {/* ======================================================== */}
-      {/* SISI KANAN: FORM PENDAFTARAN SCROLLABLE & DIPERBESAR     */}
-      {/* ======================================================== */}
-      <div className="lg:w-1/2 min-h-screen bg-[#F8FAFC] flex flex-col justify-start items-center py-10 px-4 sm:px-8 lg:px-12 overflow-y-auto">
-        <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200/80 p-6 sm:p-10 my-auto">
-          {/* Heading Card */}
-          <div className="mb-6 text-center sm:text-left">
-            <div className="flex items-center gap-2 justify-center sm:justify-start mb-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold">
-                Langkah {step} dari 2
-              </span>
-              <span className="text-xs text-slate-400">
-                {step === 1 ? "Biodata Siswa" : "Draft Foto & Profil"}
-              </span>
+        {/* Kartu Form Registrasi */}
+        <div className="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgb(15,23,42,0.03)] p-6 sm:p-8">
+          {/* Heading Step */}
+          <div className="flex items-start justify-between gap-4 pb-5 mb-5 border-b border-slate-100">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-[#0B1A2E] tracking-tight">
+                {step === 1 ? "Data Diri Siswa" : "Foto Profil Siswa"}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                {step === 1
+                  ? "Isi data sesuai identitas sekolah Anda."
+                  : "Pilih foto standar atau unggah pasfoto Anda sendiri."}
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1A2E] tracking-tight">
-              {step === 1 ? "Buat Akun Siswa Baru" : "Sesuaikan Draft Profil Siswa"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-1 leading-relaxed">
-              {step === 1
-                ? "Lengkapi data diri Anda. 1 akun hanya digunakan oleh 1 pengguna resmi."
-                : `Draft profil ${jenisKelamin === "Perempuan" ? "Siswi Putri" : "Siswa Putra"} disesuaikan otomatis dengan data pendaftaran Anda.`}
-            </p>
+            <span className="text-xs font-medium text-slate-500 shrink-0 pt-1">
+              Langkah {step} / 2
+            </span>
           </div>
 
-          {/* Notifikasi Khusus: Akun Sudah Terdaftar -> Hanya Jalur Login */}
+          {/* Notifikasi: Akun Sudah Terdaftar */}
           {alreadyRegisteredUser && (
-            <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm space-y-3 animate-in fade-in duration-200">
+            <div className="mb-5 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-3">
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-bold text-sm text-amber-900">Akun Sudah Memiliki Profil</p>
-                  <p className="text-amber-800 text-xs leading-relaxed">
-                    Email <strong>{alreadyRegisteredUser}</strong> sudah terdaftar di sistem. Satu akun hanya dapat digunakan oleh satu pengguna. Anda tidak perlu mendaftar lagi, silakan masuk ke akun Anda.
+                  <p className="font-semibold text-sm text-amber-900">Akun Sudah Terdaftar</p>
+                  <p className="text-amber-800 leading-relaxed">
+                    Email <strong>{alreadyRegisteredUser}</strong> sudah memiliki profil aktif.
+                    Silakan masuk menggunakan halaman login.
                   </p>
                 </div>
               </div>
               <Link
                 href={`/masuk?email=${encodeURIComponent(alreadyRegisteredUser)}`}
-                className="block w-full text-center py-2.5 px-4 rounded-xl bg-[#0B1A2E] hover:bg-slate-800 text-white font-bold transition text-xs shadow-md"
+                className="inline-flex w-full items-center justify-center py-2.5 px-4 rounded-xl bg-[#0B1A2E] hover:bg-[#12253F] text-white font-semibold transition-colors text-xs"
               >
-                Masuk Sekarang Menggunakan Akun Ini →
+                Masuk ke Akun Ini
               </Link>
-            </div>
-          )}
-
-          {/* Notifikasi jika dialihkan dari percobaan login Google/GitHub yang belum terdaftar */}
-          {isFromOAuthUnregistered && (
-            <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm space-y-2 animate-in fade-in duration-200">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
-                <div className="space-y-1">
-                  <p className="font-bold text-amber-900">Akun Belum Terdaftar di Thinksy</p>
-                  <p className="text-amber-800 text-xs leading-relaxed">
-                    Akun Google / GitHub Anda ({email || "sosial media"}) belum terdaftar di sistem. Tombol login sosial hanya diperuntukkan bagi akun yang sudah aktif.
-                  </p>
-                  <p className="text-amber-800 text-xs leading-relaxed font-semibold">
-                    Silakan lengkapi formulir di bawah ini (data NISN, kelas, dan data profil) untuk membuat akun resmi Thinksy Anda.
-                  </p>
-                </div>
-              </div>
             </div>
           )}
 
           {/* Pesan Error Umum */}
           {errorMessage && !alreadyRegisteredUser && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm animate-in fade-in duration-200">
-              <AlertCircle className="w-5 h-5 shrink-0 text-red-500 mt-0.5" />
-              <div>
-                <p className="font-semibold">Perhatian</p>
-                <p className="mt-0.5">{errorMessage}</p>
-              </div>
+            <div className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+              <span>{errorMessage}</span>
             </div>
           )}
 
+          {/* Pesan Sukses */}
           {successMessage && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm animate-in fade-in duration-200">
-              <CheckCircle className="w-5 h-5 shrink-0 text-emerald-500 mt-0.5" />
-              <div>
-                <p className="font-semibold">Sukses</p>
-                <p className="mt-0.5">{successMessage}</p>
-              </div>
+            <div className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm">
+              <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+              <span>{successMessage}</span>
             </div>
           )}
 
           {/* ======================================================== */}
-          {/* STEP 1: FORMULIR BIODATA SISWA LENGKAP                   */}
+          {/* STEP 1: FORMULIR BIODATA SISWA                           */}
           {/* ======================================================== */}
           {step === 1 && (
-            <form onSubmit={handleProceedToPhotoStep} className="space-y-4 sm:space-y-5">
-              {/* 1. Nama Lengkap */}
+            <form onSubmit={handleProceedToPhotoStep} className="space-y-4">
+              {/* Nama Lengkap */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
-                    Nama Lengkap <span className="text-red-500">*</span>
-                  </label>
-                  {detectedGenderHint && (
-                    <span className="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                      {detectedGenderHint}
-                    </span>
-                  )}
-                </div>
+                <label htmlFor="reg-nama" className="block text-xs font-semibold text-slate-700">
+                  Nama Lengkap <span className="text-red-500">*</span>
+                </label>
                 <div className="relative flex items-center">
-                  <User className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                   <input
+                    id="reg-nama"
                     type="text"
                     value={namaLengkap}
                     onChange={(e) => handleNameChange(e.target.value)}
                     required
                     minLength={3}
-                    placeholder="Contoh: Siti Rahayu atau Ahmad Fauzi"
-                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                    placeholder="Contoh: Siti Rahayu"
+                    className={INPUT_BASE_CLASS}
                   />
                 </div>
               </div>
 
-              {/* 2. Jenis Kelamin (Penyesuai Draft Profil Otomatis) */}
+              {/* Jenis Kelamin */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                <label className="block text-xs font-semibold text-slate-700">
                   Jenis Kelamin <span className="text-red-500">*</span>
-                  <span className="ml-1 text-[11px] font-normal text-slate-400">
-                    (Menentukan draft foto & kartu profil siswa)
-                  </span>
                 </label>
                 <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleGenderSelect("Laki-laki")}
-                    className={`py-3 px-4 rounded-xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer font-bold text-xs sm:text-sm ${
-                      jenisKelamin === "Laki-laki"
-                        ? "bg-[#0B1A2E] text-white border-[#0B1A2E] shadow-md ring-2 ring-blue-500/30"
-                        : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                    }`}
-                  >
-                    <span>👦</span>
-                    <span>Laki-laki (Putra)</span>
-                    {jenisKelamin === "Laki-laki" && <Check className="w-4 h-4 ml-auto text-blue-400" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleGenderSelect("Perempuan")}
-                    className={`py-3 px-4 rounded-xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer font-bold text-xs sm:text-sm ${
-                      jenisKelamin === "Perempuan"
-                        ? "bg-rose-950 text-white border-rose-900 shadow-md ring-2 ring-rose-500/30"
-                        : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                    }`}
-                  >
-                    <span>👧</span>
-                    <span>Perempuan (Putri)</span>
-                    {jenisKelamin === "Perempuan" && <Check className="w-4 h-4 ml-auto text-rose-300" />}
-                  </button>
+                  {(["Laki-laki", "Perempuan"] as const).map((option) => {
+                    const active = jenisKelamin === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => handleGenderSelect(option)}
+                        className={`py-2.5 px-3.5 rounded-xl border flex items-center justify-between transition-colors cursor-pointer text-sm font-medium ${
+                          active
+                            ? "bg-[#0B1A2E] text-white border-[#0B1A2E]"
+                            : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700"
+                        }`}
+                      >
+                        <span>{option}</span>
+                        {active && <Check className="w-4 h-4 text-white shrink-0" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* 3. Asal Sekolah (Realtime Autocomplete dari Tabel `sekolah`) */}
+              {/* Asal Sekolah (Realtime Autocomplete dari Tabel `sekolah`) */}
               <RealtimeAutocompleteInput
                 id="reg-asal-sekolah"
                 label="Asal Sekolah"
@@ -758,10 +703,10 @@ function DaftarFormContent() {
                 value={asalSekolah}
                 selectedId={selectedSekolahId}
                 placeholder="Ketik nama sekolah atau NPSN..."
-                icon={<School className="w-5 h-5 text-blue-600" />}
+                icon={<School className="w-4 h-4 text-slate-400" />}
                 options={sekolahOptions}
                 isLoading={isLoadingSekolah}
-                emptyMessage="Nama sekolah tidak ditemukan di database."
+                emptyMessage="Nama sekolah tidak ditemukan."
                 onFocusOpen={() => fetchSekolahRecommendations(asalSekolah)}
                 onChangeText={(text) => {
                   setAsalSekolah(text);
@@ -799,62 +744,60 @@ function DaftarFormContent() {
                 }}
               />
 
-              {/* 4. Tempat Lahir & Tanggal Lahir */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              {/* Tempat Lahir & Tanggal Lahir */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-tempat" className="block text-xs font-semibold text-slate-700">
                     Tempat Lahir <span className="text-red-500">*</span>
                   </label>
                   <div className="relative flex items-center">
-                    <MapPin className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                     <input
+                      id="reg-tempat"
                       type="text"
                       value={tempatLahir}
                       onChange={(e) => setTempatLahir(e.target.value)}
                       required
-                      placeholder="Kota / Kab Lahir"
-                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                      placeholder="Kota / Kabupaten"
+                      className={INPUT_BASE_CLASS}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-tanggal" className="block text-xs font-semibold text-slate-700">
                     Tanggal Lahir <span className="text-red-500">*</span>
                   </label>
                   <div className="relative flex items-center">
-                    <Calendar className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                     <input
+                      id="reg-tanggal"
                       type="date"
                       value={tanggalLahir}
                       onChange={(e) => setTanggalLahir(e.target.value)}
                       required
-                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                      className={INPUT_BASE_CLASS}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* 5. Pilihan Kelas (Realtime Autocomplete dari Tabel `kelas`) & No WhatsApp */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              {/* Kelas & Nomor WhatsApp */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <RealtimeAutocompleteInput
                   id="reg-kelas"
                   label="Kelas"
                   required
                   value={namaKelas}
                   selectedId={selectedKelasId}
-                  placeholder={
-                    selectedSekolahId
-                      ? "Pilih atau ketik kelas (8A, 8B, 8C)..."
-                      : "Ketik kelas (8A, 8B, 8C)..."
-                  }
-                  icon={<BookOpen className="w-5 h-5 text-blue-600" />}
+                  placeholder="Pilih kelas (8A, 8B, 8C)..."
+                  icon={<BookOpen className="w-4 h-4 text-slate-400" />}
                   options={kelasOptions}
                   isLoading={isLoadingKelas}
                   emptyMessage={
                     selectedSekolahId
-                      ? "Kelas tidak ditemukan. Pilihan tersedia: 8A, 8B, 8C."
-                      : "Kelas tidak ditemukan di database."
+                      ? "Kelas tidak ditemukan. Pilihan: 8A, 8B, 8C."
+                      : "Kelas tidak ditemukan."
                   }
                   onFocusOpen={() => fetchKelasRecommendations(namaKelas, selectedSekolahId)}
                   onChangeText={(text) => {
@@ -868,7 +811,6 @@ function DaftarFormContent() {
                   onSelect={(opt) => {
                     setNamaKelas(opt.label);
                     setSelectedKelasId(opt.id);
-                    // Jika user memilih kelas lebih dulu sebelum sekolah, isi sekolah otomatis
                     if (!selectedSekolahId && opt.meta?.sekolah_id && opt.meta?.sekolah_nama) {
                       setSelectedSekolahId(opt.meta.sekolah_id);
                       setAsalSekolah(opt.meta.sekolah_nama);
@@ -883,52 +825,55 @@ function DaftarFormContent() {
                 />
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-wa" className="block text-xs font-semibold text-slate-700">
                     Nomor WhatsApp / HP
                   </label>
                   <div className="relative flex items-center">
-                    <Phone className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                     <input
+                      id="reg-wa"
                       type="tel"
                       value={noWa}
                       onChange={(e) => setNoWa(e.target.value.replace(/[^0-9]/g, ""))}
                       placeholder="08123456789"
-                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                      className={INPUT_BASE_CLASS}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* 6. NISN (1 Akun = 1 Siswa) */}
+              {/* NISN */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                <label htmlFor="reg-nisn" className="block text-xs font-semibold text-slate-700">
                   NISN (Nomor Induk Siswa Nasional) <span className="text-red-500">*</span>
                 </label>
                 <div className="relative flex items-center">
-                  <CreditCard className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                  <CreditCard className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                   <input
+                    id="reg-nisn"
                     type="text"
                     value={nisn}
                     onChange={(e) => setNisn(e.target.value.replace(/[^0-9]/g, ""))}
                     required
                     maxLength={10}
-                    placeholder="Contoh: 0089247182 (10 digit)"
-                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                    placeholder="Contoh: 0089247182"
+                    className={INPUT_BASE_CLASS}
                   />
                 </div>
               </div>
 
-              {/* 7. Alamat Email (Wajib Unik per Pengguna) */}
+              {/* Alamat Email */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700">
                     Alamat Email <span className="text-red-500">*</span>
                   </label>
-                  <span className="text-[11px] text-slate-400">1 akun = 1 pengguna</span>
+                  <span className="text-[11px] text-slate-400">1 akun untuk 1 siswa</span>
                 </div>
                 <div className="relative flex items-center">
-                  <Mail className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                   <input
+                    id="reg-email"
                     type="email"
                     value={email}
                     onChange={(e) => {
@@ -943,39 +888,41 @@ function DaftarFormContent() {
                     }}
                     required
                     placeholder="siswa@sekolah.sch.id"
-                    className={`w-full pl-12 pr-4 py-3.5 bg-slate-50/70 hover:bg-slate-50 border focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs ${
-                      alreadyRegisteredUser ? "border-amber-400 ring-2 ring-amber-200" : "border-slate-200 focus:border-blue-500"
+                    className={`${INPUT_BASE_CLASS} pr-10 ${
+                      alreadyRegisteredUser ? "border-amber-400" : ""
                     }`}
                   />
                   {isCheckingAccount && (
-                    <div className="absolute right-4">
+                    <div className="absolute right-3.5">
                       <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* 8. Kata Sandi & Konfirmasi Kata Sandi */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              {/* Kata Sandi & Konfirmasi */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-pass" className="block text-xs font-semibold text-slate-700">
                     Kata Sandi <span className="text-red-500">*</span>
                   </label>
                   <div className="relative flex items-center">
-                    <Lock className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                     <input
+                      id="reg-pass"
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={8}
                       placeholder="Min. 8 karakter"
-                      className="w-full pl-12 pr-11 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                      className={`${INPUT_BASE_CLASS} pr-10`}
                     />
                     <button
                       type="button"
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                      className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
                     >
                       {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
@@ -983,24 +930,26 @@ function DaftarFormContent() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                  <label htmlFor="reg-pass-confirm" className="block text-xs font-semibold text-slate-700">
                     Ulangi Kata Sandi <span className="text-red-500">*</span>
                   </label>
                   <div className="relative flex items-center">
-                    <Lock className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
                     <input
+                      id="reg-pass-confirm"
                       type={showConfirmPassword ? "text" : "password"}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
                       minLength={8}
                       placeholder="Ulangi kata sandi"
-                      className="w-full pl-12 pr-11 py-3.5 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none transition-all duration-200 shadow-xs"
+                      className={`${INPUT_BASE_CLASS} pr-10`}
                     />
                     <button
                       type="button"
+                      aria-label={showConfirmPassword ? "Sembunyikan konfirmasi kata sandi" : "Tampilkan konfirmasi kata sandi"}
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-3.5 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                      className="absolute right-3 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
                     >
                       {showConfirmPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
@@ -1008,123 +957,75 @@ function DaftarFormContent() {
                 </div>
               </div>
 
-              {/* Tombol Lanjut: Pembuatan Profile Foto Siswa */}
-              <button
-                type="submit"
-                disabled={isCheckingAccount || Boolean(alreadyRegisteredUser)}
-                className="w-full mt-4 py-4 bg-[#0B1A2E] hover:bg-[#132A4A] text-white font-bold text-sm sm:text-base rounded-xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-lg shadow-blue-950/20 hover:shadow-xl cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isCheckingAccount ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
-                    <span>Memeriksa Ketersediaan Email...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Lanjut: Sesuaikan Pasfoto & Profil ({jenisKelamin === "Perempuan" ? "Siswi Putri" : "Siswa Putra"})</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-
-              {/* Divider Atau */}
-              <div className="relative flex py-2 items-center">
-                <div className="flex-grow border-t border-slate-200"></div>
-                <span className="flex-shrink mx-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                  Atau
-                </span>
-                <div className="flex-grow border-t border-slate-200"></div>
+              {/* Tombol Lanjut Proporsional */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={isCheckingAccount || Boolean(alreadyRegisteredUser)}
+                  className="w-full py-3 px-4 bg-[#0B1A2E] hover:bg-[#12253F] text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isCheckingAccount ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
+                      <span>Memeriksa Email...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Lanjutkan</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </>
+                  )}
+                </button>
               </div>
-
-              {/* Masuk jika sudah punya akun */}
-              <Link
-                href={`/masuk${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-700 shadow-xs transition-all"
-              >
-                <span>Sudah Punya Akun? Masuk di Sini</span>
-                <ArrowRight className="w-4 h-4 text-slate-400" />
-              </Link>
             </form>
           )}
 
           {/* ======================================================== */}
-          {/* STEP 2: PENYESUAIAN DRAFT PROFIL & PASFOTO SISWA        */}
+          {/* STEP 2: FOTO PROFIL & KONFIRMASI PENDAFTARAN             */}
           {/* ======================================================== */}
           {step === 2 && (
-            <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
-              {/* Preview Draft Profil Lengkap Sesuai Jenis Kelamin */}
-              <div className="p-6 rounded-2xl bg-gradient-to-b from-slate-50 to-blue-50/40 border border-slate-200 text-center relative overflow-hidden">
-                <div className="absolute top-3 right-3">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shadow-xs ${
-                      jenisKelamin === "Perempuan"
-                        ? "bg-rose-50 text-rose-700 border-rose-200"
-                        : "bg-blue-50 text-blue-700 border-blue-200"
-                    }`}
-                  >
-                    <span>{jenisKelamin === "Perempuan" ? "🌸 Siswi Putri" : "👔 Siswa Putra"}</span>
-                  </span>
-                </div>
-
-                <div className="relative group mb-3 mx-auto w-28 h-28 sm:w-32 sm:h-32">
-                  <div className="w-full h-full rounded-full overflow-hidden border-4 border-white shadow-xl shadow-blue-900/15 bg-slate-200">
+            <div className="space-y-5">
+              {/* Ringkasan Profil Bersih & Netral */}
+              <div className="p-5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                <div className="relative shrink-0">
+                  <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-white shadow-sm bg-slate-200">
                     <img
                       src={selectedPhoto}
-                      alt="Preview Pasfoto Siswa"
+                      alt="Preview Foto Profil"
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-[#0B1A2E] text-white flex items-center justify-center shadow-md hover:bg-blue-600 transition-colors cursor-pointer"
-                    title="Unggah Pasfoto Pribadi"
+                    aria-label="Unggah Foto Profil"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0B1A2E] text-white flex items-center justify-center shadow-sm hover:bg-[#12253F] transition-colors cursor-pointer"
+                    title="Unggah Foto Profil"
                   >
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  {namaLengkap || "Nama Siswa"}
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  {email}
-                </p>
-
-                {/* Badge Detail Profil */}
-                <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs text-slate-600 font-medium">
-                  <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">
-                    {namaKelas || "-"}
-                  </span>
-                  <span>•</span>
-                  <span>{asalSekolah || "-"}</span>
-                  <span>•</span>
-                  <span>NISN: {nisn || "-"}</span>
-                </div>
-
-                <div className="mt-3 pt-3 border-t border-slate-200/70 text-[11px] text-slate-500 flex items-center justify-center gap-4">
-                  <span>TTL: {tempatLahir}, {tanggalLahir}</span>
-                  <span>•</span>
-                  <span>Fase D (Kurikulum Merdeka)</span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="text-base font-bold text-slate-900 truncate">
+                    {namaLengkap || "Nama Siswa"}
+                  </h3>
+                  <p className="text-xs text-slate-500 truncate">{email}</p>
+                  <p className="text-xs text-slate-600 pt-1">
+                    {namaKelas || "-"} · {asalSekolah || "-"} · NISN {nisn || "-"}
+                  </p>
                 </div>
               </div>
 
-              {/* Pilihan Pasfoto Rekomendasi Sesuai Jenis Kelamin */}
+              {/* Pilihan Foto Standar */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700 tracking-wide">
-                    Pilih Pasfoto Resmi Siswa
-                  </label>
-                  <span className="text-[11px] text-slate-400">
-                    Draft aktif: {jenisKelamin === "Perempuan" ? "Siswi Putri" : "Siswa Putra"}
-                  </span>
-                </div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Pilih Foto Standar
+                </label>
 
                 <div className="grid grid-cols-3 gap-3">
                   {PRESET_AVATARS.map((av) => {
-                    const isGenderMatch = av.gender === jenisKelamin;
                     const isSelected = selectedPhoto === av.src;
-
                     return (
                       <button
                         key={av.id}
@@ -1133,22 +1034,17 @@ function DaftarFormContent() {
                           setSelectedPhoto(av.src);
                           setHasCustomPhotoSelected(true);
                         }}
-                        className={`p-3 rounded-2xl border flex flex-col items-center text-center transition-all cursor-pointer relative ${
+                        className={`p-3 rounded-xl border flex flex-col items-center text-center transition-colors cursor-pointer ${
                           isSelected
-                            ? "border-blue-600 bg-blue-50/80 shadow-md ring-2 ring-blue-500/20"
+                            ? "border-[#0B1A2E] bg-slate-50 ring-1 ring-[#0B1A2E]"
                             : "border-slate-200 hover:border-slate-300 bg-white"
                         }`}
                       >
-                        {isGenderMatch && (
-                          <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-blue-600 text-white">
-                            Draft
-                          </span>
-                        )}
-                        <div className="w-14 h-14 rounded-full overflow-hidden mb-2 border-2 border-white shadow-sm">
+                        <div className="w-12 h-12 rounded-full overflow-hidden mb-2 border border-slate-200">
                           <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
                         </div>
-                        <span className="text-xs font-bold text-slate-800">{av.label}</span>
-                        <span className="text-[10px] text-slate-400">{av.sublabel}</span>
+                        <span className="text-xs font-semibold text-slate-800">{av.label}</span>
+                        <span className="text-[11px] text-slate-400">{av.sublabel}</span>
                       </button>
                     );
                   })}
@@ -1157,7 +1053,7 @@ function DaftarFormContent() {
 
               {/* Opsi Unggah Foto Sendiri */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700 tracking-wide">
+                <label className="block text-xs font-semibold text-slate-700">
                   Atau Unggah Pasfoto Pribadi
                 </label>
                 <input
@@ -1170,23 +1066,23 @@ function DaftarFormContent() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3.5 px-4 rounded-xl border border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/60 hover:bg-blue-50/30 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 transition-all cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 flex items-center justify-center gap-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors cursor-pointer"
                 >
-                  <Upload className="w-4 h-4 text-blue-600" />
-                  <span>Unggah dari Komputer / Smartphone (Maks. 4MB)</span>
+                  <Upload className="w-4 h-4 text-slate-500" />
+                  <span>Unggah dari Perangkat (Maks. 10MB)</span>
                 </button>
               </div>
 
-              {/* Tombol Aksi Step 2 */}
-              <div className="pt-2 flex flex-col sm:flex-row gap-3">
+              {/* Tombol Aksi Step 2 Proporsional */}
+              <div className="pt-2 flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   type="button"
                   disabled={submitPhase !== "idle" || isPending}
                   onClick={() => setStep(1)}
-                  className="w-full sm:w-1/3 py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:w-1/3 py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Ubah Data</span>
+                  <span>Kembali</span>
                 </button>
 
                 <button
@@ -1194,7 +1090,7 @@ function DaftarFormContent() {
                   disabled={submitPhase !== "idle" || isPending}
                   aria-busy={submitPhase !== "idle" || isPending}
                   onClick={handleFinalSubmit}
-                  className="w-full sm:w-2/3 py-3.5 px-4 bg-[#0B1A2E] hover:bg-[#132A4A] text-white font-bold text-sm rounded-xl transition-all duration-200 flex items-center justify-center gap-2.5 shadow-lg shadow-blue-950/20 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full sm:w-2/3 py-3 px-4 bg-[#0B1A2E] hover:bg-[#12253F] text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                 >
                   {submitPhase === "saving" || isPending ? (
                     <>
@@ -1203,12 +1099,12 @@ function DaftarFormContent() {
                     </>
                   ) : submitPhase === "redirecting" ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin text-emerald-300 shrink-0" />
+                      <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
                       <span>Mengalihkan ke Dashboard...</span>
                     </>
                   ) : (
                     <>
-                      <span>Selesaikan & Masuk Dashboard</span>
+                      <span>Buat Akun</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -1216,20 +1112,18 @@ function DaftarFormContent() {
               </div>
             </div>
           )}
-
-          {/* Footer Card: Link ke Login jika sudah punya akun */}
-          <div className="mt-8 pt-5 border-t border-slate-100 text-center">
-            <p className="text-xs text-slate-500 font-medium">
-              Sudah punya akun terdaftar?{" "}
-              <Link
-                href={`/masuk${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                className="text-blue-600 font-bold hover:text-blue-800 hover:underline transition-colors"
-              >
-                Masuk Sekarang
-              </Link>
-            </p>
-          </div>
         </div>
+
+        {/* Footer konsisten dengan /masuk */}
+        <p className="text-xs text-slate-500 font-medium text-center mt-6">
+          Sudah punya akun?
+          <Link
+            href={`/masuk${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+            className="text-[#0B1A2E] font-semibold hover:underline ml-1"
+          >
+            Masuk
+          </Link>
+        </p>
       </div>
     </div>
   );
@@ -1239,8 +1133,8 @@ export default function DaftarPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen w-full flex items-center justify-center bg-[#081220] text-white">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
+        <div className="min-h-screen w-full flex items-center justify-center bg-[#F8FAFC] text-[#0B1A2E]">
+          <Loader2 className="w-6 h-6 animate-spin" />
         </div>
       }
     >

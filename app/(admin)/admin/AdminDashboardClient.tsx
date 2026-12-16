@@ -597,7 +597,7 @@ export default function AdminDashboardClient({
                     Kelola Guru
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                    Daftar akun guru terdaftar di Supabase beserta pengaturan kelas pengampuan yang sinkron ke menu Kelola Presensi Guru.
+                    Daftar akun guru terdaftar di Supabase beserta pengaturan kelas pengampuan yang sinkron ke menu Atur Presensi Siswa Guru.
                   </p>
                 </div>
 

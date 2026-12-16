@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getDashboardPathForRole, isStaffRole } from "@/lib/auth/server-guard";
 import StudentDashboardClient from "./StudentDashboardClient";
 import { normalizeMapel } from "@/lib/mapel";
-import { getStudentJoinedClasses } from "@/lib/student-enrollments";
+import { getStudentJoinedClassesFromDb } from "@/lib/guru-mapel-db";
 import { filterAgendasForStudent, mergeDbAndStoredAgendas } from "@/lib/academic-agendas";
 import { StudentDashboardProps, SekolahData, PeerStudent, ClassroomCardItem, deduplicateClasses } from "./types";
 
@@ -598,9 +598,10 @@ export default async function SiswaDashboardPage() {
     };
   }
 
-  // 6. Fetch enrolled classes strictly for the logged-in student (empty [] if never joined)
+  // 6. Fetch enrolled classes strictly for the logged-in student from Supabase (empty [] if never joined)
+  const dbJoinedClasses = await getStudentJoinedClassesFromDb(user.id);
   const classesData: ClassroomCardItem[] = deduplicateClasses(
-    getStudentJoinedClasses(user.id) as ClassroomCardItem[]
+    dbJoinedClasses as ClassroomCardItem[]
   );
 
   const enrolledSubjectLabels = classesData

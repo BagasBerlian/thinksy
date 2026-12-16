@@ -108,6 +108,33 @@ export function deleteExamPackage(examId: string): boolean {
   }
 }
 
+export function deleteExamPackagesBulk(
+  examIds: string[],
+  matchMapelFn?: (mapel?: string | null) => boolean
+): number {
+  ensureStoreFile();
+  try {
+    const idSet = new Set(examIds.map((id) => String(id).trim()).filter(Boolean));
+    const all = getAllExamPackages();
+    let removed = 0;
+
+    for (const [key, pkg] of Object.entries(all)) {
+      if (idSet.has(key) || (matchMapelFn && matchMapelFn(pkg?.mapel))) {
+        delete all[key];
+        removed++;
+      }
+    }
+
+    if (removed > 0) {
+      fs.writeFileSync(STORE_FILE, JSON.stringify(all, null, 2), "utf8");
+    }
+    return removed;
+  } catch (err) {
+    console.error("[EXAM STORE] Gagal menghapus paket ujian bulk:", err);
+    return 0;
+  }
+}
+
 export function updateSingleQuestionInExam(
   examId: string,
   questionId: string,

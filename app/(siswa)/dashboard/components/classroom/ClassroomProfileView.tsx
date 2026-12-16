@@ -819,13 +819,13 @@ export default function ClassroomProfileView({
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-slate-700">
                       {enrolledClasses.length === 0
-                        ? "Belum Ada Kelas yang Diikuti"
+                        ? "Belum Ada Mapel yang Diikuti"
                         : "Belum Ada Daftar Bab"}
                     </p>
                     <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
                       {enrolledClasses.length === 0
-                        ? "Daftar bab dan ketuntasan modul ajar hanya tampil setelah Anda bergabung ke kelas menggunakan kode dari guru."
-                        : "Kelas yang Anda ikuti belum memiliki daftar bab modul ajar."}
+                        ? "Daftar bab dan ketuntasan modul ajar hanya tampil setelah Anda bergabung ke mapel menggunakan kode dari guru."
+                        : "Mapel yang Anda ikuti belum memiliki daftar bab modul ajar."}
                     </p>
                   </div>
                   {enrolledClasses.length === 0 && onOpenJoinClass && (
@@ -834,7 +834,7 @@ export default function ClassroomProfileView({
                       onClick={onOpenJoinClass}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs font-semibold transition cursor-pointer"
                     >
-                      <span>Gabung ke Kelas</span>
+                      <span>Gabung ke Mapel</span>
                     </button>
                   )}
                 </div>

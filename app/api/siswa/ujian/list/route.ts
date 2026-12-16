@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export async function GET() {
   try {
@@ -69,9 +70,12 @@ export async function GET() {
 
     const sesiMap = new Map((sesiList || []).map((s) => [s.ujian_id, s]));
 
-    // Gabungkan status sesi untuk setiap ujian
+    // Gabungkan status sesi untuk setiap ujian (kecuali mapel yang diarsipkan/dihapus)
+    const visibleUjianList = (ujianList || []).filter(
+      (u) => !isMapelHidden(u.mapel || "Matematika")
+    );
     const now = new Date();
-    const result = (ujianList || []).map((u) => {
+    const result = visibleUjianList.map((u) => {
       const sesi = sesiMap.get(u.id);
       let sessionStatus = "belum_mulai";
       let remainingSeconds = u.durasi_menit * 60;

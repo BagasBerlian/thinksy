@@ -74,7 +74,7 @@ export default function ClassroomTodoView({
             {t.assignmentsAndTasks}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Kelola seluruh penugasan, materi terakhir, dan jadwal asesmen dari kelas yang Anda ikuti.
+            Kelola seluruh penugasan, materi terakhir, dan jadwal asesmen dari mapel yang Anda ikuti.
           </p>
         </div>
 
@@ -111,10 +111,10 @@ export default function ClassroomTodoView({
           </div>
           <div className="space-y-1.5">
             <h3 className="text-base font-bold text-slate-800">
-              Belum Ada Kelas yang Diikuti
+              Belum Ada Mapel yang Diikuti
             </h3>
             <p className="text-xs text-slate-500 max-w-md leading-relaxed">
-              Daftar tugas, kuis, ulangan, dan ujian hanya muncul setelah Anda bergabung ke kelas menggunakan kode dari guru.
+              Daftar tugas, kuis, ulangan, dan ujian hanya muncul setelah Anda bergabung ke mapel menggunakan kode dari guru.
             </p>
           </div>
           {onOpenJoinClass && (
@@ -123,7 +123,7 @@ export default function ClassroomTodoView({
               onClick={onOpenJoinClass}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0B57D0] hover:bg-[#0842A0] text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
             >
-              <span>Gabung ke Kelas</span>
+              <span>Gabung ke Mapel</span>
             </button>
           )}
         </div>
@@ -148,7 +148,7 @@ export default function ClassroomTodoView({
                         {visibleActivity.type === "quiz" ? t.continueQuiz : t.continueLearning}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-200/70">
-                        {visibleActivity.mapel || "Kelas"}
+                        {visibleActivity.mapel || "Mapel"}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[10px] border border-amber-200/70">
                         {t.inProgress}

@@ -230,6 +230,8 @@ export default function StudentDashboardClient({
                   activePrev[targetIdx] = {
                     ...activePrev[targetIdx],
                     nama_kelas: sc.nama_kelas || sc.name || activePrev[targetIdx].nama_kelas,
+                    nama_guru: sc.nama_guru || sc.teacherName || activePrev[targetIdx].nama_guru,
+                    foto_guru: sc.foto_guru || activePrev[targetIdx].foto_guru,
                     mata_pelajaran: sc.mata_pelajaran || sc.mapel || activePrev[targetIdx].mata_pelajaran,
                     banner_color: sc.banner_color || sc.themeColor || activePrev[targetIdx].banner_color,
                     banner_pattern: sc.banner_pattern || sc.bannerIllustration || activePrev[targetIdx].banner_pattern,
@@ -317,10 +319,10 @@ export default function StudentDashboardClient({
         const isEn = getStoredLanguage() === "en";
         setToastNotification({
           show: true,
-          title: isEn ? "Class Unenrolled" : "Kelas Di-unenroll",
+          title: isEn ? "Subject Unenrolled" : "Mapel Di-unenroll",
           message: isEn
-            ? "A class has been unenrolled by the teacher and moved to archive."
-            : "Kelas telah di-unenroll oleh guru pengampu dan dipindahkan ke arsip.",
+            ? "A subject has been unenrolled by the teacher and moved to archive."
+            : "Mapel telah di-unenroll oleh guru pengampu dan dipindahkan ke arsip.",
           time: isEn ? "Just now" : "Baru saja",
           type: "info",
         });
@@ -334,10 +336,10 @@ export default function StudentDashboardClient({
         const isEn = getStoredLanguage() === "en";
         setToastNotification({
           show: true,
-          title: isEn ? "Class Removed" : "Kelas Dihapus Pengampu",
+          title: isEn ? "Subject Removed" : "Mapel Dihapus Pengampu",
           message: isEn
-            ? "A class has been permanently deleted by the teacher."
-            : "Kelas telah dihapus secara permanen oleh guru pengampu.",
+            ? "A subject has been permanently deleted by the teacher."
+            : "Mapel telah dihapus secara permanen oleh guru pengampu.",
           time: isEn ? "Just now" : "Baru saja",
           type: "info",
         });
@@ -346,7 +348,7 @@ export default function StudentDashboardClient({
 
     const handleUnenrollApproved = (e: any) => {
       const classId = e.detail?.classId;
-      const className = e.detail?.className || "Kelas";
+      const className = e.detail?.className || "Mapel";
       if (classId) {
         removeClassById(classId);
 
@@ -361,10 +363,10 @@ export default function StudentDashboardClient({
         const isEn = getStoredLanguage() === "en";
         setToastNotification({
           show: true,
-          title: isEn ? "Class Left (Approved)" : "Keluar Kelas Disetujui",
+          title: isEn ? "Subject Left (Approved)" : "Keluar Mapel Disetujui",
           message: isEn
             ? `Teacher has approved your request to leave ${className}.`
-            : `Guru telah menyetujui permintaan Anda untuk keluar dari kelas ${className}.`,
+            : `Guru telah menyetujui permintaan Anda untuk keluar dari mapel ${className}.`,
           time: isEn ? "Just now" : "Baru saja",
           type: "success",
         });
@@ -373,7 +375,7 @@ export default function StudentDashboardClient({
 
     const handleUnenrollRejected = (e: any) => {
       const classId = e.detail?.classId;
-      const className = e.detail?.className || "Kelas";
+      const className = e.detail?.className || "Mapel";
       if (classId) {
         try {
           if (pendingUnenrollStorageKey) {
@@ -389,7 +391,7 @@ export default function StudentDashboardClient({
           title: isEn ? "Request Declined" : "Permintaan Ditolak",
           message: isEn
             ? `Teacher declined your request to leave ${className}. You remain enrolled.`
-            : `Guru menolak permintaan keluar dari kelas ${className}. Anda tetap terdaftar di kelas.`,
+            : `Guru menolak permintaan keluar dari mapel ${className}. Anda tetap terdaftar di mapel ini.`,
           time: isEn ? "Just now" : "Baru saja",
           type: "info",
         });
@@ -611,9 +613,10 @@ export default function StudentDashboardClient({
       });
     } else if (event.type === "ACADEMIC_CALENDAR_UPDATED") {
       const payload = event.payload || {};
+      const actor = payload.teacherName || "Guru Pengampu";
       const notifMsg =
         payload.message ||
-        `Guru memperbarui tanggal "${payload.judul || "Jadwal"}": ${payload.tanggalFormatted || payload.tanggal || "Tanggal baru"}.`;
+        `${actor} memperbarui jadwal: "${payload.judul || "Jadwal"}" pada ${payload.tanggalFormatted || payload.tanggal || "Tanggal baru"}.`;
       setToastNotification({
         show: true,
         title: "Jadwal Akademik Diperbarui 📅",
@@ -1602,7 +1605,8 @@ export default function StudentDashboardClient({
     const formattedClass = {
       id: newClass.id || `class-${Date.now()}`,
       nama_kelas: newClass.nama_kelas || newClass.name || effectiveMapel,
-      nama_guru: newClass.nama_guru || newClass.teacherName || "Ibu Siti Rahmawati, M.Pd.",
+      nama_guru: newClass.nama_guru || newClass.teacherName || "Guru Pengampu",
+      foto_guru: newClass.foto_guru || "/images/foto-guru.jpg",
       mata_pelajaran: effectiveMapel,
       ruang: newClass.ruang || newClass.room || (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A"),
       kode_kelas: newClass.kode_kelas || newClass.subjectCode || (isIpa ? "ipa8xpk" : isCoding ? "cdn8cuv" : "mtk8xpk"),
@@ -1611,7 +1615,7 @@ export default function StudentDashboardClient({
       bgGradient: newClass.bgGradient || (isIpa ? "from-emerald-600 via-teal-700 to-slate-950" : isCoding ? "from-blue-600 via-indigo-600 to-slate-950" : "from-blue-700 via-indigo-700 to-slate-900"),
       bannerPhotoUrl: newClass.bannerPhotoUrl || "",
       bannerType: newClass.bannerPhotoUrl ? "photo" : (newClass.bannerType || "illustration"),
-      description: newClass.description || `Kelas ${newClass.nama_kelas || effectiveMapel}`,
+      description: newClass.description || `Mata pelajaran ${newClass.nama_kelas || effectiveMapel}`,
     };
 
     setEnrolledClasses((prev) => {
@@ -1664,7 +1668,7 @@ export default function StudentDashboardClient({
     setToastNotification({
       show: true,
       title: "Berhasil Bergabung Selamanya! 🎉",
-      message: `Selamat, Anda telah terdaftar secara permanen di kelas ${formattedClass.nama_kelas} (${formattedClass.nama_guru}). Kelas aktif selamanya di dashboard Anda.`,
+      message: `Selamat, Anda telah terdaftar secara permanen di mapel ${formattedClass.nama_kelas} (${formattedClass.nama_guru}). Mapel aktif selamanya di dashboard Anda.`,
       time: "Baru saja",
       type: "success",
     });
@@ -1724,10 +1728,10 @@ export default function StudentDashboardClient({
     const isEn = getStoredLanguage() === "en";
     setToastNotification({
       show: true,
-      title: isEn ? "Class Left" : "Berhasil Keluar Kelas",
+      title: isEn ? "Subject Left" : "Berhasil Keluar Mapel",
       message: isEn
-        ? `You have requested to leave ${className}. The class has been removed from your dashboard.`
-        : `Permintaan keluar dari kelas ${className} telah diproses dan kelas telah dikeluarkan dari dashboard Anda.`,
+        ? `You have requested to leave ${className}. The subject has been removed from your dashboard.`
+        : `Permintaan keluar dari mapel ${className} telah diproses dan mapel telah dikeluarkan dari dashboard Anda.`,
       time: isEn ? "Just now" : "Baru saja",
       type: "info",
     });
@@ -1768,7 +1772,7 @@ export default function StudentDashboardClient({
       title: isEn ? "Request Canceled" : "Permintaan Dibatalkan",
       message: isEn
         ? "Unenroll request has been canceled."
-        : "Permintaan keluar kelas telah dibatalkan.",
+        : "Permintaan keluar mapel telah dibatalkan.",
       time: isEn ? "Just now" : "Baru saja",
       type: "info",
     });
@@ -1810,9 +1814,9 @@ export default function StudentDashboardClient({
 
     setToastNotification({
       show: true,
-      title: "Catatan Dibagikan ke Kelas!",
+      title: "Catatan Dibagikan ke Mapel!",
       message:
-        "Catatan belajar Anda berhasil dibagikan ke forum kelas dan terintegrasi di dashboard guru pengampu.",
+        "Catatan belajar Anda berhasil dibagikan ke forum mapel dan terintegrasi di dashboard guru pengampu.",
       time: "Baru saja",
       type: "info",
     });

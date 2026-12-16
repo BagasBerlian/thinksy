@@ -215,7 +215,7 @@ export default function ClassroomTopBar({
                 className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition cursor-pointer"
               >
                 <BookOpen className="w-4 h-4 text-slate-500" />
-                <span>Gabung ke Kelas</span>
+                <span>Gabung ke Mapel</span>
               </button>
               <button
                 onClick={() => {

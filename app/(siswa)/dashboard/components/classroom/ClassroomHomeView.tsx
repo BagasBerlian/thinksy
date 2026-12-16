@@ -266,7 +266,7 @@ export default function ClassroomHomeView({
                           type="button"
                           className="px-4 py-2 rounded-xl bg-[#1967D2] group-hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
                         >
-                          <span>{isBab ? "Buka Bab" : "Masuk Kelas"}</span>
+                          <span>{isBab ? "Buka Bab" : "Buka Mapel"}</span>
                           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                         </button>
                       )}
@@ -347,10 +347,10 @@ export default function ClassroomHomeView({
         <div className="flex items-center justify-between px-1">
           <div>
             <h2 className="text-xl sm:text-2xl font-normal text-slate-800 tracking-tight font-sans">
-              Classes
+              Mata Pelajaran
             </h2>
             <p className="text-xs text-slate-500 font-normal">
-              Kelas aktif yang terintegrasi langsung dengan Ruang Belajar Matematika Anda
+              Mapel aktif yang terintegrasi langsung dengan Ruang Belajar Matematika Anda
             </p>
           </div>
         </div>
@@ -435,7 +435,7 @@ export default function ClassroomHomeView({
                     </p>
                     {latestMathAnnouncement.comments && latestMathAnnouncement.comments.length > 0 && (
                       <span className="text-[10px] text-blue-600 font-semibold mt-1 inline-block">
-                        💬 {latestMathAnnouncement.comments.length} komentar kelas
+                        💬 {latestMathAnnouncement.comments.length} komentar mapel
                       </span>
                     )}
                   </div>
@@ -471,7 +471,7 @@ export default function ClassroomHomeView({
                     e.stopPropagation();
                     setIsMenuOpen(!isMenuOpen);
                   }}
-                  title="Opsi Kelas"
+                  title="Opsi Mapel"
                   className="p-1.5 rounded-full hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
                 >
                   <MoreVertical className="w-5 h-5" />

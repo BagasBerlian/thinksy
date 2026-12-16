@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getExamPackage, saveExamPackage } from "@/lib/exam-questions-store";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export async function GET() {
   try {
@@ -55,8 +56,9 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Ulangan & ujian hanya seputar Matematika yang ada di class
+    // Ulangan & ujian hanya seputar Matematika aktif yang tidak diarsipkan/dihapus
     const exams = (rawExams || []).filter((e) => {
+      if (isMapelHidden(e.mapel || "Matematika")) return false;
       const m = (e.mapel || "").toLowerCase();
       const isOther = /ipa|inggris|indonesia|ips|agama|pjok|seni|karakter|literasi/i.test(m);
       return !isOther && (m.includes("matematika") || m === "" || !e.mapel);

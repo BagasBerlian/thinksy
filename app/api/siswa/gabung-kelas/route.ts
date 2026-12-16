@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireApiAuth } from "@/lib/auth/server-guard";
-import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  findSharedClassByCodeExact,
-  isClassArchived,
-  isClassDeleted,
-} from "@/lib/shared-classes";
+import { isClassDeleted } from "@/lib/shared-classes";
 import {
   enrollStudentInClass,
-  getStudentJoinedClasses,
   removeStudentEnrollment,
 } from "@/lib/student-enrollments";
+import {
+  enrollStudentInMapelDb,
+  findMapelByCodeExactFromDb,
+  getStudentJoinedClassesFromDb,
+  mapelRecordToStudentSnapshot,
+  removeStudentEnrollmentByClassDb,
+} from "@/lib/guru-mapel-db";
 import { cancelUnenrollRequest } from "@/lib/unenroll-requests";
 
 export async function GET() {
@@ -18,7 +19,7 @@ export async function GET() {
     const auth = await requireApiAuth();
     if (auth.response) return auth.response;
 
-    const classes = getStudentJoinedClasses(auth.user.id);
+    const classes = await getStudentJoinedClassesFromDb(auth.user.id);
     return NextResponse.json({
       success: true,
       classes,
@@ -26,7 +27,7 @@ export async function GET() {
   } catch (err: any) {
     console.error("[GABUNG KELAS GET ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Gagal memuat daftar kelas." },
+      { success: false, error: err?.message || "Gagal memuat daftar mapel." },
       { status: 500 }
     );
   }
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
 
     if (!kodeKelas || typeof kodeKelas !== "string" || !kodeKelas.trim()) {
       return NextResponse.json(
-        { success: false, error: "Kode kelas wajib diisi." },
+        { success: false, error: "Kode mapel wajib diisi." },
         { status: 400 }
       );
     }
@@ -54,61 +55,60 @@ export async function POST(req: Request) {
         {
           success: false,
           error:
-            "Format kode kelas tidak valid. Gunakan 5-8 huruf atau angka tanpa spasi.",
+            "Format kode mapel tidak valid. Gunakan 5-8 huruf atau angka tanpa spasi.",
         },
         { status: 400 }
       );
     }
 
-    // Pastikan kelas belum dihapus atau diarsipkan oleh guru
-    if (isClassDeleted(cleanCode)) {
+    // Cari strictly di database Supabase (`kelas_aktif_mapel` JOIN `profil` guru pembuat)
+    const dbMapel = await findMapelByCodeExactFromDb(cleanCode);
+    if (!dbMapel) {
+      if (isClassDeleted(cleanCode)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Mapel dengan kode tersebut telah dihapus secara permanen oleh guru pengampu.",
+          },
+          { status: 404 }
+        );
+      }
       return NextResponse.json(
         {
           success: false,
           error:
-            "Kelas dengan kode tersebut telah dihapus secara permanen oleh guru pengampu.",
+            "Kode mapel tidak ditemukan atau sudah tidak aktif. Minta kode mapel yang benar kepada guru Anda.",
         },
         { status: 404 }
       );
     }
-    if (isClassArchived(cleanCode)) {
+
+    if (dbMapel.isArchived) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Kelas ini sedang diarsipkan oleh guru pengampu dan tidak menerima pendaftaran siswa baru.",
+            "Mapel ini sedang diarsipkan oleh guru pengampu dan tidak menerima pendaftaran siswa baru.",
         },
         { status: 400 }
       );
     }
 
-    // Pencarian strict hanya berdasarkan kode kelas persis dari registry kelas guru
-    const sharedClass = findSharedClassByCodeExact(cleanCode);
-
-    if (!sharedClass) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Kode kelas tidak ditemukan atau sudah tidak aktif. Minta kode kelas yang benar kepada guru Anda.",
-        },
-        { status: 404 }
-      );
-    }
-
-    // Simpan keanggotaan siswa secara persisten berdasarkan user.id
-    const enrollment = enrollStudentInClass(auth.user.id, sharedClass);
-
-    // Bersihkan pending unenroll lama untuk kelas ini jika siswa gabung ulang
+    await enrollStudentInMapelDb(auth.user.id, dbMapel.dbId);
     try {
-      cancelUnenrollRequest(auth.user.id, sharedClass.id);
+      enrollStudentInClass(auth.user.id, dbMapel);
     } catch {}
 
-    const joinedClass = enrollment.snapshot!;
+    try {
+      cancelUnenrollRequest(auth.user.id, dbMapel.id);
+    } catch {}
+
+    const joinedClass = mapelRecordToStudentSnapshot(dbMapel);
 
     return NextResponse.json({
       success: true,
-      message: `Berhasil bergabung ke kelas ${joinedClass.nama_kelas}!`,
+      message: `Berhasil bergabung ke mapel ${joinedClass.nama_kelas} (${joinedClass.nama_guru})!`,
       class: joinedClass,
     });
   } catch (err: any) {
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: "Terjadi kesalahan saat memproses kode kelas. Silakan coba lagi.",
+        error: "Terjadi kesalahan saat memproses kode mapel. Silakan coba lagi.",
       },
       { status: 500 }
     );
@@ -139,23 +139,15 @@ export async function DELETE(req: Request) {
     }
 
     removeStudentEnrollment(auth.user.id, classId);
-
-    try {
-      const adminDb = createAdminClient();
-      await adminDb
-        .from("anggota_kelas")
-        .delete()
-        .eq("siswa_id", auth.user.id)
-        .eq("kelas_id", classId);
-    } catch {}
+    await removeStudentEnrollmentByClassDb(auth.user.id, classId);
 
     return NextResponse.json({
       success: true,
-      message: "Berhasil keluar dari kelas.",
+      message: "Berhasil keluar dari mapel.",
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err?.message || "Gagal keluar dari kelas." },
+      { success: false, error: err?.message || "Gagal keluar dari mapel." },
       { status: 500 }
     );
   }

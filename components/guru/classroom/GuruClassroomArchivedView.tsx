@@ -55,13 +55,13 @@ export default function GuruClassroomArchivedView({
           </button>
           <div>
             <h1 className="text-2xl font-normal text-slate-800 font-sans tracking-tight flex items-center gap-2.5">
-              <span>Archived classes</span>
+              <span>Arsip Mapel (Archived Subjects)</span>
               <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-slate-200 text-slate-700">
                 {archivedClasses.length}
               </span>
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Kelas yang diarsipkan tidak dapat diakses atau diubah oleh siswa hingga Anda memulihkannya kembali.
+              Mapel yang diarsipkan tidak dapat diakses atau diubah oleh siswa hingga Anda memulihkannya kembali.
             </p>
           </div>
         </div>
@@ -71,7 +71,7 @@ export default function GuruClassroomArchivedView({
           onClick={onBackToTeaching}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer border border-slate-200 shrink-0 self-start sm:self-auto"
         >
-          <span>Kembali ke Kelas Aktif</span>
+          <span>Kembali ke Mapel Aktif</span>
         </button>
       </div>
 
@@ -84,10 +84,10 @@ export default function GuruClassroomArchivedView({
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold text-slate-800">
-              Tidak ada kelas yang diarsipkan
+              Tidak ada mapel yang diarsipkan
             </h3>
             <p className="text-xs text-slate-500 max-w-sm">
-              Untuk mengarsipkan kelas, klik menu titik 3 pada kartu kelas di halaman Teaching, lalu pilih <strong>Hide</strong>.
+              Untuk mengarsipkan mapel, klik menu titik 3 pada kartu mapel di halaman Teaching, lalu pilih <strong>Hide</strong>.
             </p>
           </div>
           <button
@@ -95,7 +95,7 @@ export default function GuruClassroomArchivedView({
             onClick={onBackToTeaching}
             className="mt-2 px-5 py-2.5 rounded-full bg-[#0B57D0] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
           >
-            Buka Kelas Aktif (Teaching)
+            Buka Mapel Aktif (Teaching)
           </button>
         </div>
       ) : (
@@ -144,7 +144,7 @@ export default function GuruClassroomArchivedView({
                           setOpenMenuClassId(isMenuOpen ? null : cls.id);
                         }}
                         className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                        title="Opsi Kelas Arsip"
+                        title="Opsi Mapel Arsip"
                       >
                         <MoreVertical className="w-5 h-5" />
                       </button>
@@ -210,7 +210,7 @@ export default function GuruClassroomArchivedView({
                     </div>
                     <p className="text-xs text-slate-500 line-clamp-2">
                       {cls.description ||
-                        "Kelas ini diarsipkan. Seluruh materi, tugas, dan rekap nilai tetap tersimpan aman."}
+                        "Mapel ini diarsipkan (soft delete). Data kuis, ulangan, dan ujian mapel disembunyikan sementara kecuali presensi sekolah, dan dapat dipulihkan kapan saja."}
                     </p>
                   </div>
 
@@ -229,7 +229,7 @@ export default function GuruClassroomArchivedView({
                       type="button"
                       onClick={() => setConfirmDeleteClass(cls)}
                       className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                      title="Hapus Kelas Permanen"
+                      title="Hapus Mapel Permanen"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -254,7 +254,7 @@ export default function GuruClassroomArchivedView({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
-                <h3 className="font-bold text-slate-900 text-base">Hapus Kelas Permanen?</h3>
+                <h3 className="font-bold text-slate-900 text-base">Hapus Mapel Permanen?</h3>
               </div>
               <button onClick={() => setConfirmDeleteClass(null)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -262,7 +262,7 @@ export default function GuruClassroomArchivedView({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Apakah Anda yakin ingin menghapus kelas <strong>{confirmDeleteClass.name}</strong> secara permanen? Tindakan ini tidak dapat dibatalkan.
+              Apakah Anda yakin ingin menghapus mapel <strong>{confirmDeleteClass.name}</strong> secara permanen? Seluruh data terkait mapel ini (nilai kuis, ulangan, ujian, dan agenda khusus mapel) akan ikut dihapus permanen—kecuali data presensi sekolah tetap aman. Tindakan ini tidak dapat dibatalkan.
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">

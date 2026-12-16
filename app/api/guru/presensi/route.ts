@@ -153,7 +153,11 @@ export async function GET(request: Request) {
         waktu_masuk: pRecord?.waktu_masuk ? formatWibTime(pRecord.waktu_masuk) : null,
         status: uiStatus,
         raw_status: rawStatus || "Belum Absen",
-        is_terlambat: Boolean(rawStatus && String(rawStatus).toLowerCase().includes("terlambat")),
+        is_terlambat: Boolean(
+          rawStatus &&
+            (String(rawStatus).toLowerCase().includes("terlambat") ||
+              String(rawStatus).toLowerCase().includes("telat"))
+        ),
       };
     });
 

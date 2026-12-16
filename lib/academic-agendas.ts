@@ -304,3 +304,77 @@ export function filterAgendasForStudent<T extends Partial<TargetedAgendaRecord>>
     isAgendaVisibleToStudent(ag, studentId, enrolledClasses, studentKelasInfo)
   );
 }
+
+export function filterAgendasExcludingInactiveClasses<
+  T extends Partial<TargetedAgendaRecord>,
+>(agendas: T[], isClassInactive: (idOrName?: string | null) => boolean): T[] {
+  if (!Array.isArray(agendas)) return [];
+  return agendas.filter((ag) => {
+    if (normalizeTargetType(ag?.target_type) !== "class") return true;
+    const targets = [
+      ...normalizeStrList(ag.target_class_ids),
+      ...normalizeStrList(ag.target_class_names),
+    ];
+    if (targets.length === 0) return true;
+    // Sembunyikan jika seluruh target class pada agenda ini sedang diarsipkan/dihapus
+    return targets.some((t) => !isClassInactive(t));
+  });
+}
+
+export function removeClassTargetsFromStoredAgendas(identifiers: string[]): {
+  updatedCount: number;
+  deletedAgendaIds: string[];
+} {
+  const cleanTargets = new Set(
+    identifiers.map((v) => String(v || "").toLowerCase().trim()).filter(Boolean)
+  );
+  if (cleanTargets.size === 0) {
+    return { updatedCount: 0, deletedAgendaIds: [] };
+  }
+
+  const store = readStore();
+  let updatedCount = 0;
+  const deletedAgendaIds: string[] = [];
+  const nextAgendas: TargetedAgendaRecord[] = [];
+
+  for (const ag of store.agendas) {
+    if (ag.target_type !== "class") {
+      nextAgendas.push(ag);
+      continue;
+    }
+
+    const prevIds = normalizeStrList(ag.target_class_ids);
+    const prevNames = normalizeStrList(ag.target_class_names);
+
+    const nextIds = prevIds.filter((id) => !cleanTargets.has(id.toLowerCase()));
+    const nextNames = prevNames.filter((nm) => !cleanTargets.has(nm.toLowerCase()));
+
+    const changed = nextIds.length !== prevIds.length || nextNames.length !== prevNames.length;
+    if (!changed) {
+      nextAgendas.push(ag);
+      continue;
+    }
+
+    updatedCount++;
+    if (nextIds.length === 0 && nextNames.length === 0) {
+      deletedAgendaIds.push(ag.id);
+      if (!store.deletedIds.includes(ag.id)) {
+        store.deletedIds.push(ag.id);
+      }
+    } else {
+      nextAgendas.push({
+        ...ag,
+        target_class_ids: nextIds,
+        target_class_names: nextNames,
+        updated_at: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (updatedCount > 0) {
+    store.agendas = nextAgendas;
+    writeStore(store);
+  }
+
+  return { updatedCount, deletedAgendaIds };
+}

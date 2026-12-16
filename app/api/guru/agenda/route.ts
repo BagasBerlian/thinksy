@@ -2,26 +2,45 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
-import { getAllSharedClasses } from "@/lib/shared-classes";
+import { getMapelsByTeacherFromDb, getStudentJoinedClassesFromDb } from "@/lib/guru-mapel-db";
 import { getStudentJoinedClasses } from "@/lib/student-enrollments";
 import {
   deleteStoredAgenda,
+  filterAgendasExcludingInactiveClasses,
   isAgendaVisibleToStudent,
   mergeDbAndStoredAgendas,
   normalizeTargetType,
   TargetedAgendaRecord,
   upsertStoredAgenda,
 } from "@/lib/academic-agendas";
+import { isClassIdentifierHidden } from "@/lib/mapel-lifecycle";
 
 export const dynamic = "force-dynamic";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function formatIndonesianDate(dateStr: string): string {
+  if (!dateStr) return "";
+  try {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
 async function sendTargetedAgendaNotifications(
   supabase: ReturnType<typeof createAdminClient>,
   agenda: TargetedAgendaRecord,
-  isNew: boolean
+  isNew: boolean,
+  teacherName?: string
 ) {
   try {
     const { data: students } = await supabase
@@ -50,6 +69,20 @@ async function sendTargetedAgendaNotifications(
       } catch {}
     }
 
+    // Jika target_type === "class", muat daftar keanggotaan mapel siswa dari DB (`anggota_mapel`)
+    const studentMapelMap = new Map<string, any[]>();
+    if (agenda.target_type === "class") {
+      await Promise.all(
+        students.map(async (s) => {
+          const [dbJoined, localJoined] = await Promise.all([
+            getStudentJoinedClassesFromDb(s.id),
+            Promise.resolve(getStudentJoinedClasses(s.id)),
+          ]);
+          studentMapelMap.set(s.id, [...dbJoined, ...localJoined]);
+        })
+      );
+    }
+
     const targetStudents = students.filter((s) => {
       if (agenda.target_type === "all") return true;
       if (agenda.target_type === "student") {
@@ -64,7 +97,7 @@ async function sendTargetedAgendaNotifications(
         );
       }
       if (agenda.target_type === "class") {
-        const joined = getStudentJoinedClasses(s.id);
+        const joined = studentMapelMap.get(s.id) || [];
         return isAgendaVisibleToStudent(agenda, s.id, joined);
       }
       return false;
@@ -75,13 +108,15 @@ async function sendTargetedAgendaNotifications(
     const title = isNew
       ? "Agenda Akademik Baru 📅"
       : "Jadwal Akademik Diperbarui 📅";
-    const actionText = isNew ? "menambahkan agenda baru" : "memperbarui agenda";
+    const actionText = isNew ? "menambahkan jadwal baru" : "memperbarui jadwal";
+    const senderName = teacherName?.trim() || "Guru Pengampu";
+    const dateFormatted = formatIndonesianDate(agenda.tanggal) || agenda.tanggal;
     const timeLabel = agenda.jam || agenda.jam_mulai || "Waktu KBM";
 
     const notifInserts = targetStudents.map((s) => ({
       user_id: s.id,
       judul: title,
-      pesan: `Guru ${actionText} "${agenda.judul}": ${agenda.tanggal} (${timeLabel}).`,
+      pesan: `${senderName} ${actionText}: "${agenda.judul}" pada ${dateFormatted} (${timeLabel}).`,
       tipe: "info",
       dibaca: false,
       link_url: "/dashboard?tab=calendar",
@@ -111,14 +146,18 @@ export async function GET(req: Request) {
       console.warn("[GET_AGENDA_DB_WARNING]", error.message);
     }
 
-    const agendas = mergeDbAndStoredAgendas(data || []);
+    const agendas = filterAgendasExcludingInactiveClasses(
+      mergeDbAndStoredAgendas(data || []),
+      isClassIdentifierHidden
+    );
 
     if (!includeTargets) {
       return NextResponse.json({ success: true, agendas });
     }
 
-    // 1. Daftar Classes (hanya nama mapel tanpa penjabaran kurung)
-    const sharedClasses = getAllSharedClasses().map((c) => {
+    // 1. Daftar Mapel aktif milik guru yang sedang login dari Supabase
+    const { activeClasses: teacherMapels } = await getMapelsByTeacherFromDb(auth.user.id);
+    const sharedClasses = teacherMapels.map((c) => {
       const rawLabel = c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "";
       const cleanMapel = rawLabel.replace(/\s*\([^)]*\)/g, "").trim() || rawLabel;
       return {
@@ -200,6 +239,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       success: true,
+      teacherName: auth.profil?.nama_lengkap || "Guru Pengampu",
       agendas,
       availableClasses: sharedClasses,
       availableKelas,
@@ -259,7 +299,7 @@ export async function POST(req: Request) {
     }
     if (targetType === "student" && (!Array.isArray(target_student_ids) || target_student_ids.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih atau masukkan minimal satu ID siswa tujuan." },
+        { error: "Pilih minimal satu siswa tujuan." },
         { status: 400 }
       );
     }
@@ -309,11 +349,13 @@ export async function POST(req: Request) {
       console.warn("[POST_AGENDA_DB_WARNING]", dbErr.message);
     }
 
-    await sendTargetedAgendaNotifications(supabase, storedRecord, true);
+    const teacherName = auth.profil?.nama_lengkap || "Guru Pengampu";
+    await sendTargetedAgendaNotifications(supabase, storedRecord, true, teacherName);
 
     return NextResponse.json({
       success: true,
       message: "Agenda akademik berhasil disimpan dan dikirim sesuai target!",
+      teacherName,
       agenda: storedRecord,
     });
   } catch (err: any) {
@@ -414,7 +456,7 @@ export async function PATCH(req: Request) {
     }
     if (targetType === "student" && (!Array.isArray(nextStudentIds) || nextStudentIds.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih atau masukkan minimal satu ID siswa tujuan." },
+        { error: "Pilih minimal satu siswa tujuan." },
         { status: 400 }
       );
     }
@@ -466,11 +508,13 @@ export async function PATCH(req: Request) {
       }
     }
 
-    await sendTargetedAgendaNotifications(supabase, storedRecord, false);
+    const teacherName = auth.profil?.nama_lengkap || "Guru Pengampu";
+    await sendTargetedAgendaNotifications(supabase, storedRecord, false, teacherName);
 
     return NextResponse.json({
       success: true,
       message: "Jadwal akademik berhasil diperbarui sesuai target!",
+      teacherName,
       agenda: storedRecord,
     });
   } catch (err: any) {

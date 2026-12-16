@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export async function GET() {
   try {
@@ -54,14 +55,18 @@ export async function GET() {
     // 4. Query Average Score across finished learning sessions (`sesi`) in Supabase
     let sesiQuery = adminDb
       .from("sesi")
-      .select("id, skor_akhir, tipe_sesi, status_sesi, sekolah_id, siswa_id")
+      .select("id, skor_akhir, tipe_sesi, status_sesi, sekolah_id, siswa_id, bab:bab_id ( mapel )")
       .not("skor_akhir", "is", null);
 
     if (sekolahId) {
       sesiQuery = sesiQuery.eq("sekolah_id", sekolahId);
     }
 
-    const { data: sesiRows } = await sesiQuery;
+    const { data: rawSesiRows } = await sesiQuery;
+    const sesiRows = (rawSesiRows || []).filter((s: any) => {
+      const bObj = Array.isArray(s.bab) ? s.bab[0] : s.bab;
+      return !isMapelHidden(bObj?.mapel || "Matematika");
+    });
 
     let averageClassScore = 78;
     if (sesiRows && sesiRows.length > 0) {

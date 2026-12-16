@@ -53,7 +53,7 @@ export default function JoinClassModal({
       setIsLoading(false);
       setErrorMessage(
         data?.error ||
-          "Kode kelas tidak ditemukan atau sudah tidak aktif. Minta kode kelas yang valid kepada guru Anda."
+          "Kode mapel tidak ditemukan atau sudah tidak aktif. Minta kode mapel yang valid kepada guru Anda."
       );
       return;
     } catch (netErr) {
@@ -87,19 +87,19 @@ export default function JoinClassModal({
               <X className="w-5 h-5" />
             </button>
             <h2 className="text-lg sm:text-xl font-normal text-slate-900 font-sans tracking-tight">
-              Gabung ke kelas
+              Gabung ke Mapel
             </h2>
           </div>
         </div>
 
-        {/* Card 1: Class code (Matches screenshot) */}
+        {/* Card 1: Subject code */}
         <div className="p-5 sm:p-6 rounded-2xl bg-[#E1E7EF] border border-[#D5DDE7] space-y-3">
           <div>
             <h3 className="text-sm font-semibold text-[#1F1F1F]">
-              Kode Kelas
+              Kode Mapel
             </h3>
             <p className="text-xs text-slate-600 pt-0.5 leading-relaxed">
-              Mintalah kode kelas kepada guru pengampu Anda, lalu masukkan di sini.
+              Mintalah kode mapel kepada guru pengampu Anda, lalu masukkan di sini.
             </p>
           </div>
 
@@ -112,7 +112,7 @@ export default function JoinClassModal({
                 setClassCode(e.target.value);
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder="Masukkan kode kelas"
+              placeholder="Masukkan kode mapel"
               className="w-full sm:w-64 px-3.5 py-3 rounded-lg border border-[#747775] bg-white text-sm font-normal text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-[#0B57D0] focus:ring-1 focus:ring-[#0B57D0] transition"
             />
 
@@ -127,12 +127,12 @@ export default function JoinClassModal({
         {/* Section 2: Instructions */}
         <div className="space-y-3 px-1 text-xs text-slate-700">
           <h4 className="font-semibold text-[#1F1F1F]">
-            Untuk bergabung menggunakan kode kelas
+            Untuk bergabung menggunakan kode mapel
           </h4>
 
           <ul className="list-disc pl-5 space-y-2 text-slate-600 leading-relaxed">
             <li>Gunakan akun siswa yang sudah terdaftar dan aktif</li>
-            <li>Masukkan kode kelas valid (5-8 huruf atau angka) dari guru tanpa spasi atau simbol</li>
+            <li>Masukkan kode mapel valid (5-8 huruf atau angka) dari guru tanpa spasi atau simbol</li>
           </ul>
         </div>
 

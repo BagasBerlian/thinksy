@@ -612,7 +612,7 @@ export default function GuruClassroomCalendarView({
                               : item.target_kelas_ids || []
                             ).join(", ")}`
                           : item.target_type === "class"
-                          ? `Classes: ${(item.target_class_names?.length
+                          ? `Mapel: ${(item.target_class_names?.length
                               ? item.target_class_names
                               : item.target_class_ids || []
                             ).join(", ")}`

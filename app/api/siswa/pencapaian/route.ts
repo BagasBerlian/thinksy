@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export interface StudentBadgeDetail {
   id: string;
@@ -51,39 +52,57 @@ export async function GET() {
     const dailyStreak = profil?.streak ?? 0;
 
     // 3. Fetch Completed Sessions (sesi kuis/latihan + sesi_ujian resmi)
-    // Sesi kuis/latihan
-    const { count: sesiSelesaiCount } = await adminDb
+    // Sesi kuis/latihan (kecuali mapel yang diarsipkan/dihapus)
+    const { data: sesiSelesaiRows } = await adminDb
       .from("sesi")
-      .select("id", { count: "exact", head: true })
+      .select("id, bab:bab_id ( mapel )")
       .eq("siswa_id", user.id)
       .eq("status_sesi", "selesai");
 
-    // Sesi ujian/ulangan
-    const { count: ujianSelesaiCount } = await adminDb
+    const visibleSesiSelesai = (sesiSelesaiRows || []).filter((s: any) => {
+      const bObj = Array.isArray(s.bab) ? s.bab[0] : s.bab;
+      return !isMapelHidden(bObj?.mapel || "Matematika");
+    });
+
+    // Sesi ujian/ulangan (kecuali mapel yang diarsipkan/dihapus)
+    const { data: ujianSelesaiRows } = await adminDb
       .from("sesi_ujian")
-      .select("id", { count: "exact", head: true })
+      .select("id, ujian:ujian_id ( mapel )")
       .eq("siswa_id", user.id)
       .eq("status", "selesai");
 
-    const completedQuizCount = (sesiSelesaiCount || 0) + (ujianSelesaiCount || 0);
+    const visibleUjianSelesai = (ujianSelesaiRows || []).filter((su: any) => {
+      const uObj = Array.isArray(su.ujian) ? su.ujian[0] : su.ujian;
+      return !isMapelHidden(uObj?.mapel || "Matematika");
+    });
+
+    const completedQuizCount = visibleSesiSelesai.length + visibleUjianSelesai.length;
 
     // 4. Fetch Answered Questions (jawaban kuis + jawaban_ujian)
     const { data: jawabanList } = await adminDb
       .from("jawaban")
-      .select("soal_id, sesi!inner(siswa_id)")
+      .select("soal_id, sesi!inner(siswa_id, bab:bab_id ( mapel ))")
       .eq("sesi.siswa_id", user.id);
 
     const { data: jawabanUjianList } = await adminDb
       .from("jawaban_ujian")
-      .select("soal_id, sesi_ujian!inner(siswa_id)")
+      .select("soal_id, sesi_ujian!inner(siswa_id, ujian:ujian_id ( mapel ))")
       .eq("sesi_ujian.siswa_id", user.id);
 
     const answeredSet = new Set<string>();
     jawabanList?.forEach((j: any) => {
-      if (j.soal_id) answeredSet.add(j.soal_id);
+      const sObj = Array.isArray(j.sesi) ? j.sesi[0] : j.sesi;
+      const bObj = Array.isArray(sObj?.bab) ? sObj.bab[0] : sObj?.bab;
+      if (j.soal_id && !isMapelHidden(bObj?.mapel || "Matematika")) {
+        answeredSet.add(j.soal_id);
+      }
     });
     jawabanUjianList?.forEach((j: any) => {
-      if (j.soal_id) answeredSet.add(j.soal_id);
+      const suObj = Array.isArray(j.sesi_ujian) ? j.sesi_ujian[0] : j.sesi_ujian;
+      const uObj = Array.isArray(suObj?.ujian) ? suObj.ujian[0] : suObj?.ujian;
+      if (j.soal_id && !isMapelHidden(uObj?.mapel || "Matematika")) {
+        answeredSet.add(j.soal_id);
+      }
     });
 
     const answeredSoalCount = answeredSet.size;

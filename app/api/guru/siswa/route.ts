@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 // Fallback definisi Bab jika query tabel `bab` gagal
 const CANONICAL_BABS = [
@@ -224,7 +225,7 @@ export async function GET() {
     // 3b. Fetch daftar ujian & bab real dari database
     const realUlanganList: Array<{ id: string; judul: string; mapel: string; tipe: string }> = [];
     const realUjianList: Array<{ id: string; judul: string; mapel: string; tipe: string }> = [];
-    let effectiveBabs = CANONICAL_BABS;
+    let effectiveBabs = CANONICAL_BABS.filter((b) => !isMapelHidden(b.mapel));
     try {
       const { data: dbBabs } = await adminDb
         .from("bab")
@@ -233,12 +234,14 @@ export async function GET() {
         .eq("kelas", 8)
         .order("urutan", { ascending: true });
       if (dbBabs && dbBabs.length > 0) {
-        effectiveBabs = dbBabs.map((b: any, idx: number) => ({
-          id: b.id,
-          judul: b.judul,
-          mapel: b.mapel || "Matematika",
-          urutan: Number(b.urutan || idx + 1),
-        }));
+        effectiveBabs = dbBabs
+          .filter((b: any) => !isMapelHidden(b.mapel || "Matematika"))
+          .map((b: any, idx: number) => ({
+            id: b.id,
+            judul: b.judul,
+            mapel: b.mapel || "Matematika",
+            urutan: Number(b.urutan || idx + 1),
+          }));
       }
     } catch {}
     const realStudentIdSet = new Set(rawStudents.map((r: any) => r.id));
@@ -251,6 +254,7 @@ export async function GET() {
         const m = (u.mapel || "").toLowerCase();
         const isOther = /ipa|inggris|indonesia|ips|agama|pjok|seni|karakter|literasi|logika/i.test(m) || u.tipe === "simulasi";
         if (isOther) return;
+        if (isMapelHidden(u.mapel || "Matematika")) return;
         const item = {
           id: u.id,
           judul: u.judul,

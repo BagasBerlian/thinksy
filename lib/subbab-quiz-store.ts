@@ -131,3 +131,29 @@ export function resetSubBabQuizRecord(
   }
   return removed;
 }
+
+export function purgeBabIdsFromSubBabStore(babIds: string[]): number {
+  const targetSet = new Set(babIds.map((id) => String(id).trim()).filter(Boolean));
+  if (targetSet.size === 0) return 0;
+
+  const store = readStore();
+  let removed = 0;
+
+  for (const [studentId, babMap] of Object.entries(store)) {
+    if (!babMap || typeof babMap !== "object") continue;
+    for (const babId of Object.keys(babMap)) {
+      if (targetSet.has(babId)) {
+        removed += Object.keys(babMap[babId] || {}).length || 1;
+        delete babMap[babId];
+      }
+    }
+    if (Object.keys(babMap).length === 0) {
+      delete store[studentId];
+    }
+  }
+
+  if (removed > 0) {
+    writeStore(store);
+  }
+  return removed;
+}

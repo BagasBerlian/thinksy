@@ -1,28 +1,5 @@
 [
   {
-    "id": "class-coding-9753",
-    "name": "Coding",
-    "nama_kelas": "Coding",
-    "mapel": "Coding",
-    "mata_pelajaran": "Coding",
-    "section": "Kelas 8 • Informatika & Algoritma",
-    "room": "Lab Komputer",
-    "ruang": "Lab Komputer",
-    "subjectCode": "cdn8cuv",
-    "kode_kelas": "cdn8cuv",
-    "themeColor": "#2563EB",
-    "banner_color": "#2563EB",
-    "bgGradient": "from-blue-600 via-indigo-600 to-slate-950",
-    "bannerType": "illustration",
-    "bannerIllustration": "tech",
-    "banner_pattern": "tech",
-    "bannerPhotoUrl": "",
-    "teacherName": "Ibu Siti Rahmawati, M.Pd.",
-    "nama_guru": "Ibu Siti Rahmawati, M.Pd.",
-    "studentCount": 0,
-    "description": "Kelas pemrograman dasar, logika algoritma, dan problem solving berbasis AI."
-  },
-  {
     "id": "mat-8",
     "name": "Matematika (Kelas 8)",
     "nama_kelas": "Matematika (Kelas 8)",

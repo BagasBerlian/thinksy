@@ -187,7 +187,7 @@ export default function ClassroomSidebar({
                 if (displayList.length === 0) {
                   return (
                     <div className="px-3 py-2 text-[11px] text-slate-400 italic">
-                      Belum ada kelas aktif
+                      Belum ada mapel aktif
                     </div>
                   );
                 }

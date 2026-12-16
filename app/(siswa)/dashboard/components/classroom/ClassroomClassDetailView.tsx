@@ -152,7 +152,7 @@ export default function ClassroomClassDetailView({
         className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#1967D2] transition cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>Kembali ke Semua Kelas</span>
+        <span>Kembali ke Semua Mapel</span>
       </button>
 
       {/* Classroom Hero Banner (Sinkron 100% dengan Dashboard Guru) */}
@@ -171,7 +171,7 @@ export default function ClassroomClassDetailView({
 
         <div className="relative z-10 space-y-2 max-w-2xl drop-shadow-xs">
           <span className="text-[11px] font-bold tracking-wider uppercase bg-white/20 backdrop-blur-md px-3 py-1 rounded-full border border-white/20">
-            Kode Kelas: {classTheme.subjectCode ? classTheme.subjectCode.toUpperCase() : currentClass.code}
+            Kode Mapel: {classTheme.subjectCode ? classTheme.subjectCode.toUpperCase() : currentClass.code}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             {classTheme.name || currentClass.title}
@@ -208,7 +208,7 @@ export default function ClassroomClassDetailView({
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
-          Tugas Kelas (Classwork)
+          Tugas Mapel
         </button>
         <button
           onClick={() => setActiveSubTab("stream")}
@@ -228,7 +228,7 @@ export default function ClassroomClassDetailView({
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
-          Anggota Kelas ({peerStudents.length + 1})
+          Peserta Mapel ({peerStudents.length + 1})
         </button>
       </div>
 

@@ -58,7 +58,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "Permintaan keluar kelas berhasil dikirim. Menunggu konfirmasi guru.",
+      message: "Permintaan keluar mapel berhasil dikirim. Menunggu konfirmasi guru.",
       request: created,
     });
   } catch (err: any) {
@@ -109,8 +109,8 @@ export async function PATCH(req: Request) {
       success: true,
       message:
         action === "approve"
-          ? "Permintaan keluar kelas telah disetujui."
-          : "Permintaan keluar kelas ditolak.",
+          ? "Permintaan keluar mapel telah disetujui."
+          : "Permintaan keluar mapel ditolak.",
       request: updated,
     });
   } catch (err: any) {

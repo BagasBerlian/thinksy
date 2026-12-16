@@ -41,6 +41,9 @@ export default function GuruLayout({
   classes,
 }: GuruLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [sidebarClasses, setSidebarClasses] = useState<SidebarClassItem[]>(
+    () => (Array.isArray(classes) ? classes : [])
+  );
 
   useEffect(() => {
     // Di layar desktop/laptop (>= 1024px), buka sidebar secara default
@@ -48,6 +51,34 @@ export default function GuruLayout({
       setIsSidebarOpen(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (Array.isArray(classes)) {
+      setSidebarClasses(classes);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadGuruClasses() {
+      try {
+        const res = await fetch("/api/classroom/classes");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.classes)) {
+          setSidebarClasses(data.classes);
+        }
+      } catch {}
+    }
+
+    loadGuruClasses();
+    window.addEventListener("thinksy_guru_classes_updated", loadGuruClasses);
+    window.addEventListener("thinksy_class_created", loadGuruClasses);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("thinksy_guru_classes_updated", loadGuruClasses);
+      window.removeEventListener("thinksy_class_created", loadGuruClasses);
+    };
+  }, [classes]);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans">
@@ -63,7 +94,7 @@ export default function GuruLayout({
         <GuruClassroomSidebar
           isOpen={isSidebarOpen}
           activeView={activeView as GuruClassroomViewMode}
-          classes={classes}
+          classes={sidebarClasses}
           onCloseMobile={() => setIsSidebarOpen(false)}
         />
 

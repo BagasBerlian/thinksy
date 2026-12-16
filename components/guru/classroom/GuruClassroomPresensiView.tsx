@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Users,
@@ -12,6 +13,7 @@ import {
   Loader2,
   CalendarCheck,
   ChevronDown,
+  Info,
 } from "lucide-react";
 
 type UiStatus = "hadir" | "izin" | "sakit" | "alpha" | "belum_absen";
@@ -206,19 +208,8 @@ export default function GuruClassroomPresensiView({
   const filteredStudents = students.filter((st) => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
-    return (
-      st.nama_lengkap.toLowerCase().includes(q) ||
-      st.nisn.toLowerCase().includes(q)
-    );
+    return st.nama_lengkap.toLowerCase().includes(q);
   });
-
-  const summary = {
-    hadir: students.filter((s) => s.status === "hadir").length,
-    izin: students.filter((s) => s.status === "izin").length,
-    sakit: students.filter((s) => s.status === "sakit").length,
-    alpha: students.filter((s) => s.status === "alpha").length,
-    belumAbsen: students.filter((s) => s.status === "belum_absen").length,
-  };
 
   const todayFormatted = tanggalHariIni
     ? new Date(`${tanggalHariIni}T00:00:00+07:00`).toLocaleDateString("id-ID", {
@@ -263,7 +254,7 @@ export default function GuruClassroomPresensiView({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Kelola Presensi
+                Atur Presensi Siswa
               </h1>
               <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                 <CalendarCheck className="w-3.5 h-3.5" />
@@ -271,7 +262,7 @@ export default function GuruClassroomPresensiView({
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Pantau dan perbarui status kehadiran siswa pada hari ini untuk kelas yang Anda ampu (Hadir, Izin, Sakit, atau Alpha).
+              Atur status kehadiran siswa khusus untuk hari ini (Hadir, Izin, Sakit, atau Alpha).
             </p>
           </div>
         </div>
@@ -287,35 +278,19 @@ export default function GuruClassroomPresensiView({
         </button>
       </div>
 
-      {/* Ringkasan Status Kehadiran Hari Ini */}
-      {classes.length > 0 && (
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-700 mr-1">
-              Ringkasan Hari Ini{selectedKelasObj ? ` (Kelas ${selectedKelasObj.nama_kelas})` : ""}:
-            </span>
-            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
-              Hadir: {summary.hadir}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-800 font-bold text-xs">
-              Izin: {summary.izin}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">
-              Sakit: {summary.sakit}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-xs">
-              Alpha: {summary.alpha}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 font-bold text-xs border border-slate-200">
-              Belum Absen: {summary.belumAbsen}
-            </span>
-          </div>
-
-          <span className="text-[11px] font-medium text-slate-500">
-            Perubahan hanya berlaku untuk tanggal hari ini
+      {/* Informasi Pengaturan Presensi Hari Ini */}
+      <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+        <div className="flex items-start sm:items-center gap-2.5">
+          <Info className="w-4 h-4 text-[#0B57D0] shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            Pengaturan presensi ini <strong>hanya berlaku untuk hari ini ({todayFormatted})</strong>. Untuk melihat rekap presensi harian atau mengunduh data, gunakan menu{" "}
+            <Link href="/guru/rekapan" className="font-semibold text-[#0B57D0] underline underline-offset-2 hover:text-blue-800">
+              Rekapan
+            </Link>{" "}
+            di sidebar.
           </span>
         </div>
-      )}
+      </div>
 
       {/* Kontainer Utama: Dropdown Kelas + Tabel Daftar Siswa & Status Presensi */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-4 sm:p-6 space-y-4">
@@ -360,7 +335,7 @@ export default function GuruClassroomPresensiView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama siswa atau NISN..."
+                placeholder="Cari nama siswa..."
                 className="w-full pl-9 pr-4 py-2 text-xs font-medium rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 bg-slate-50/50"
               />
             </div>
@@ -404,7 +379,7 @@ export default function GuruClassroomPresensiView({
             <p className="text-xs text-slate-500">
               {students.length === 0
                 ? "Siswa yang bergabung ke kelas ini akan muncul secara otomatis."
-                : "Coba ubah kata kunci pencarian nama atau NISN siswa."}
+                : "Coba ubah kata kunci pencarian nama siswa."}
             </p>
           </div>
         ) : (
@@ -447,15 +422,12 @@ export default function GuruClassroomPresensiView({
                             <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                               {st.nama_lengkap}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-medium flex items-center gap-2">
-                              <span>NISN: {st.nisn}</span>
-                              {st.waktu_masuk && (
-                                <span className="inline-flex items-center gap-1 text-slate-400">
-                                  <Clock className="w-3 h-3" />
-                                  {st.waktu_masuk}
-                                </span>
-                              )}
-                            </div>
+                            {st.is_terlambat && (
+                              <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1 mt-0.5">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>Terlambat masuk</span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -465,13 +437,8 @@ export default function GuruClassroomPresensiView({
                             Belum Absen
                           </span>
                         ) : st.status === "hadir" ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <span>Hadir</span>
-                            {st.is_terlambat && (
-                              <span className="text-[10px] font-semibold text-amber-700">
-                                (Terlambat)
-                              </span>
-                            )}
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            Hadir
                           </span>
                         ) : st.status === "izin" ? (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">

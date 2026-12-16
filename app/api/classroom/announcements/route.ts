@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDbPool } from "@/lib/db";
-import { DEFAULT_ANNOUNCEMENTS, StreamAnnouncement } from "@/lib/announcement-format";
-import { requireApiAuth, STAFF_ROLES, isStaffRole } from "@/lib/auth/server-guard";
-
-// In-memory cache synced across server requests
-let serverAnnouncements: StreamAnnouncement[] = [...DEFAULT_ANNOUNCEMENTS];
+import { StreamAnnouncement } from "@/lib/announcement-format";
+import { requireApiAuth, isStaffRole } from "@/lib/auth/server-guard";
+import {
+  getServerAnnouncements,
+  getVisibleServerAnnouncements,
+  setServerAnnouncements,
+} from "@/lib/announcement-store";
 
 export async function GET(req: Request) {
   try {
@@ -14,17 +16,14 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const subjectTag = searchParams.get("subjectTag");
 
-    let list = [...serverAnnouncements];
-    if (subjectTag && subjectTag !== "all") {
-      list = list.filter((a) => !a.subjectTag || a.subjectTag === subjectTag);
-    }
-
-    // Sort: pinned first, then by timestamp/id
-    list.sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+    const list = getVisibleServerAnnouncements(subjectTag);
 
     return NextResponse.json({ announcements: list });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message, announcements: serverAnnouncements }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message, announcements: getServerAnnouncements() },
+      { status: 500 }
+    );
   }
 }
 
@@ -75,7 +74,7 @@ export async function POST(req: Request) {
         createdAt: new Date().toISOString(),
       };
 
-      serverAnnouncements = [newPost, ...serverAnnouncements];
+      setServerAnnouncements([newPost, ...getServerAnnouncements()]);
 
       // Insert notification into Supabase for all registered students
       let notifiedCount = 0;
@@ -138,15 +137,17 @@ export async function POST(req: Request) {
         avatarColor: comment.authorRole === "Guru" ? "bg-[#1a73e8]" : "bg-purple-600",
       };
 
-      serverAnnouncements = serverAnnouncements.map((post) => {
-        if (post.id === targetPostId) {
-          return {
-            ...post,
-            comments: [...post.comments, newComment],
-          };
-        }
-        return post;
-      });
+      setServerAnnouncements(
+        getServerAnnouncements().map((post) => {
+          if (post.id === targetPostId) {
+            return {
+              ...post,
+              comments: [...post.comments, newComment],
+            };
+          }
+          return post;
+        })
+      );
 
       return NextResponse.json({
         success: true,
@@ -162,16 +163,18 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Data edit tidak valid." }, { status: 400 });
       }
 
-      serverAnnouncements = serverAnnouncements.map((post) => {
-        if (post.id === id) {
-          return {
-            ...post,
-            text: text.trim(),
-            attachments: Array.isArray(attachments) ? attachments : post.attachments,
-          };
-        }
-        return post;
-      });
+      setServerAnnouncements(
+        getServerAnnouncements().map((post) => {
+          if (post.id === id) {
+            return {
+              ...post,
+              text: text.trim(),
+              attachments: Array.isArray(attachments) ? attachments : post.attachments,
+            };
+          }
+          return post;
+        })
+      );
 
       return NextResponse.json({
         success: true,
@@ -182,28 +185,31 @@ export async function POST(req: Request) {
     // 4. ACTION: DELETE ANNOUNCEMENT
     if (action === "delete") {
       if (!id) return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
-      serverAnnouncements = serverAnnouncements.filter((p) => p.id !== id);
+      setServerAnnouncements(getServerAnnouncements().filter((p) => p.id !== id));
       return NextResponse.json({ success: true, message: "Pengumuman berhasil dihapus." });
     }
 
     // 5. ACTION: PIN / UNPIN ANNOUNCEMENT
     if (action === "pin") {
       if (!id) return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
-      serverAnnouncements = serverAnnouncements.map((p) => {
-        if (p.id === id) {
-          return { ...p, isPinned: !p.isPinned };
-        }
-        return p;
-      });
+      setServerAnnouncements(
+        getServerAnnouncements().map((p) => {
+          if (p.id === id) {
+            return { ...p, isPinned: !p.isPinned };
+          }
+          return p;
+        })
+      );
       return NextResponse.json({ success: true, message: "Status pin berhasil diperbarui." });
     }
 
     // 6. ACTION: MOVE TO TOP
     if (action === "move_to_top") {
       if (!id) return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
-      const target = serverAnnouncements.find((p) => p.id === id);
+      const currentList = getServerAnnouncements();
+      const target = currentList.find((p) => p.id === id);
       if (target) {
-        serverAnnouncements = [target, ...serverAnnouncements.filter((p) => p.id !== id)];
+        setServerAnnouncements([target, ...currentList.filter((p) => p.id !== id)]);
       }
       return NextResponse.json({ success: true, message: "Pengumuman dipindahkan ke paling atas." });
     }

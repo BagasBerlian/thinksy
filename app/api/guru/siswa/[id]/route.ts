@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isMapelHidden } from "@/lib/mapel-lifecycle";
 
 export async function GET(
   req: Request,
@@ -41,7 +42,7 @@ export async function GET(
       .single();
 
     // 3. Fetch Learning Sessions (`sesi`)
-    const { data: sesiList } = await adminDb
+    const { data: rawSesiList } = await adminDb
       .from("sesi")
       .select(`
         id,
@@ -51,14 +52,20 @@ export async function GET(
         mulai_pada,
         selesai_pada,
         bab (
-          judul
+          judul,
+          mapel
         )
       `)
       .eq("siswa_id", studentId)
       .order("mulai_pada", { ascending: false });
 
+    const sesiList = (rawSesiList || []).filter((s: any) => {
+      const babObj = Array.isArray(s.bab) ? s.bab[0] : s.bab;
+      return !isMapelHidden(babObj?.mapel || "Matematika");
+    });
+
     // 4. Fetch Essay Answers & Feedbacks (`jawaban`)
-    const sessionIds = (sesiList || []).map((s: any) => s.id);
+    const sessionIds = sesiList.map((s: any) => s.id);
     let jawabanRows: any[] = [];
     if (sessionIds.length > 0) {
       const { data: jwb } = await adminDb

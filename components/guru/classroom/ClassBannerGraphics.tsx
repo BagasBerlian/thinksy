@@ -29,7 +29,7 @@ export function ClassBannerGraphic({
       <div className={`absolute inset-0 overflow-hidden pointer-events-none rounded-[inherit] ${className}`}>
         <img
           src={bannerPhotoUrl}
-          alt={subjectName || "Banner Kelas"}
+          alt={subjectName || "Banner Mapel"}
           className="w-full h-full object-cover opacity-85 scale-105"
         />
         {/* Gradient overlay to guarantee readability of title & text */}
