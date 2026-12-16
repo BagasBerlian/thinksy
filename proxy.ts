@@ -1,6 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import {
   getDashboardPathForRole,
   isAdminRole,
@@ -98,8 +97,7 @@ export async function proxy(request: NextRequest) {
     return supabaseResponse;
   }
 
-  const adminDb = createAdminClient();
-  const { data: profil } = await adminDb
+  const { data: profil } = await supabase
     .from("profil")
     .select("id, peran")
     .eq("id", user.id)
@@ -134,7 +132,8 @@ export async function proxy(request: NextRequest) {
   const targetDashboard = getDashboardPathForRole(peran);
 
   // 4. User sudah login & terdaftar tapi mengakses /masuk atau /daftar → arahkan ke dashboard perannya
-  if (isAuthPage) {
+  // (kecuali saat /masuk sedang membawa ?code= OAuth untuk PKCE exchange)
+  if (isAuthPage && !(pathname === "/masuk" && request.nextUrl.searchParams.has("code"))) {
     return redirectWithSupabaseCookies(targetDashboard);
   }
 

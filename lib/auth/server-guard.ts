@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export const ADMIN_ROLES = ["admin_sekolah"] as const;
 export const STAFF_ROLES = ["guru"] as const;
@@ -75,8 +74,7 @@ export async function getAuthenticatedProfile() {
     return { user: null, profil: null };
   }
 
-  const adminDb = createAdminClient();
-  const { data: profil } = await adminDb
+  const { data: profil } = await supabase
     .from("profil")
     .select(
       `

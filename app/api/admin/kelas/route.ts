@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, requireApiAuth } from "@/lib/auth/server-guard";
 
 export async function GET() {
@@ -7,7 +7,7 @@ export async function GET() {
     const auth = await requireApiAuth(ADMIN_ROLES);
     if (auth.response) return auth.response;
 
-    const adminDb = createAdminClient();
+    const adminDb = await createClient();
 
     const [{ data: kelasRows, error }, { data: anggotaRows }] = await Promise.all([
       adminDb

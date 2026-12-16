@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, requireApiAuth } from "@/lib/auth/server-guard";
 import { getWIBDateString } from "@/lib/streak";
 
@@ -39,7 +39,7 @@ export async function GET(
     if (auth.response) return auth.response;
 
     const { kelasId } = await params;
-    const adminDb = createAdminClient();
+    const adminDb = await createClient();
     const todayWIB = getWIBDateString();
 
     const { data: kelasRow, error: kelasErr } = await adminDb

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, requireApiAuth } from "@/lib/auth/server-guard";
 import {
   readTeacherAssignmentsMap,
@@ -11,7 +11,7 @@ export async function GET() {
     const auth = await requireApiAuth(ADMIN_ROLES);
     if (auth.response) return auth.response;
 
-    const adminDb = createAdminClient();
+    const adminDb = await createClient();
 
     const [{ data: teachers, error }, { data: kelasRows }] = await Promise.all([
       adminDb
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "teacherId wajib disertakan." }, { status: 400 });
     }
 
-    const adminDb = createAdminClient();
+    const adminDb = await createClient();
     const { data: teacher } = await adminDb
       .from("profil")
       .select("id, nama_lengkap, peran")

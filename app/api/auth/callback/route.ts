@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getDashboardPathForRole } from "@/lib/auth/server-guard";
 
 // Helper: tentukan path dashboard berdasarkan peran
 function getDashboardPath(peran: string): string {
-  switch (peran) {
-    case "guru":
-      return "/guru";
-    case "siswa":
-    default:
-      return "/";
-  }
+  return getDashboardPathForRole(peran);
 }
 
 export async function GET(request: Request) {
