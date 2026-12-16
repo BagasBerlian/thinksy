@@ -14,7 +14,7 @@ const ASSIGNMENTS_FILE = path.join(
   "guru_kelas_assignments.json"
 );
 
-function readTeacherAssignmentsMap(): Record<string, string[]> {
+export function readTeacherAssignmentsMap(): Record<string, string[]> {
   try {
     if (!fs.existsSync(ASSIGNMENTS_FILE)) return {};
     const parsed = JSON.parse(fs.readFileSync(ASSIGNMENTS_FILE, "utf8"));
@@ -25,6 +25,14 @@ function readTeacherAssignmentsMap(): Record<string, string[]> {
     console.warn("[TEACHER KELAS] Gagal membaca guru_kelas_assignments.json:", err);
   }
   return {};
+}
+
+export function writeTeacherAssignmentsMap(map: Record<string, string[]>) {
+  const dir = path.dirname(ASSIGNMENTS_FILE);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  fs.writeFileSync(ASSIGNMENTS_FILE, JSON.stringify(map, null, 2), "utf8");
 }
 
 /**
@@ -66,4 +74,17 @@ export async function getTeacherAssignedKelas(
       sekolah_id: k.sekolah_id ? String(k.sekolah_id) : null,
     }))
     .sort((a, b) => a.nama_kelas.localeCompare(b.nama_kelas, "id"));
+}
+
+export function setTeacherAssignedKelasNames(
+  teacherId: string,
+  kelasNames: string[]
+): string[] {
+  const map = readTeacherAssignmentsMap();
+  const cleaned = Array.from(
+    new Set(kelasNames.map((k) => String(k).trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "id"));
+  map[teacherId] = cleaned;
+  writeTeacherAssignmentsMap(map);
+  return cleaned;
 }

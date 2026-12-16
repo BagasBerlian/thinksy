@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   getDashboardPathForRole,
+  isAdminRole,
   isSafeInternalRedirect,
   isStaffRole,
 } from "@/lib/auth/server-guard";
@@ -52,6 +53,7 @@ export async function proxy(request: NextRequest) {
   const search = request.nextUrl.search;
   const isAuthPage = pathname === "/masuk" || pathname === "/daftar";
   const isApiRoute = pathname.startsWith("/api/");
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isGuruRoute =
     pathname === "/guru" ||
     pathname.startsWith("/guru/") ||
@@ -136,9 +138,17 @@ export async function proxy(request: NextRequest) {
     return redirectWithSupabaseCookies(targetDashboard);
   }
 
-  // 5. Isolasi ketat peran Guru vs Siswa
+  // 5. Isolasi ketat peran Admin vs Guru vs Siswa
+  if (isAdminRoute && !isAdminRole(peran)) {
+    return redirectWithSupabaseCookies(targetDashboard);
+  }
+
+  if (!isAdminRoute && isAdminRole(peran)) {
+    return redirectWithSupabaseCookies("/admin");
+  }
+
   if (isGuruRoute && !isStaffRole(peran)) {
-    return redirectWithSupabaseCookies("/");
+    return redirectWithSupabaseCookies(targetDashboard);
   }
 
   if (!isGuruRoute && isStaffRole(peran)) {

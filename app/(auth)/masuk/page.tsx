@@ -80,6 +80,7 @@ function LoginForm() {
         }
 
         const peran = profil.peran;
+        const isAdminRole = ["admin_sekolah", "super_admin"].includes(peran);
         const isGuruRole = peran === "guru";
         const isSafeRedirect =
           redirectParam.startsWith("/") &&
@@ -88,10 +89,20 @@ function LoginForm() {
           !redirectParam.startsWith("/daftar");
         const isRedirectAllowed =
           isSafeRedirect &&
-          (isGuruRole
+          (isAdminRole
+            ? redirectParam.startsWith("/admin")
+            : isGuruRole
             ? redirectParam.startsWith("/guru") || redirectParam.startsWith("/buat-soal")
-            : !redirectParam.startsWith("/guru") && !redirectParam.startsWith("/buat-soal"));
-        const targetPath = isRedirectAllowed ? redirectParam : isGuruRole ? "/guru" : "/";
+            : !redirectParam.startsWith("/guru") &&
+              !redirectParam.startsWith("/buat-soal") &&
+              !redirectParam.startsWith("/admin"));
+        const targetPath = isRedirectAllowed
+          ? redirectParam
+          : isAdminRole
+          ? "/admin"
+          : isGuruRole
+          ? "/guru"
+          : "/";
 
         window.location.replace(targetPath);
       } catch (err: any) {

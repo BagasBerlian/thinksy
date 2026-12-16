@@ -3,8 +3,14 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+export const ADMIN_ROLES = ["admin_sekolah", "super_admin"] as const;
 export const STAFF_ROLES = ["guru"] as const;
 export const STUDENT_ROLES = ["siswa"] as const;
+
+export function isAdminRole(peran?: string | null): boolean {
+  if (!peran) return false;
+  return (ADMIN_ROLES as readonly string[]).includes(peran);
+}
 
 export function isStaffRole(peran?: string | null): boolean {
   if (!peran) return false;
@@ -12,6 +18,7 @@ export function isStaffRole(peran?: string | null): boolean {
 }
 
 export function getDashboardPathForRole(peran?: string | null): string {
+  if (isAdminRole(peran)) return "/admin";
   return isStaffRole(peran) ? "/guru" : "/";
 }
 
@@ -28,11 +35,15 @@ export function isSafeInternalRedirect(target?: string | null): target is string
 }
 
 export function isPathAllowedForRole(pathname: string, peran?: string | null): boolean {
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   const isGuruPath = pathname === "/guru" || pathname.startsWith("/guru/") || pathname === "/buat-soal" || pathname.startsWith("/buat-soal/");
+  if (isAdminRole(peran)) {
+    return isAdminPath;
+  }
   if (isStaffRole(peran)) {
     return isGuruPath;
   }
-  return !isGuruPath;
+  return !isGuruPath && !isAdminPath;
 }
 
 export interface AuthProfilRecord {
