@@ -83,7 +83,6 @@ async function main() {
   // 3. Fix profil roles: demo accounts should have proper roles, not 'siswa'
   await client.query(`
     UPDATE profil SET peran = 'admin_sekolah' WHERE nama_lengkap = 'Demo ADMIN_SEKOLAH';
-    UPDATE profil SET peran = 'super_admin' WHERE nama_lengkap = 'Demo SUPER_ADMIN';
     UPDATE profil SET peran = 'guru' WHERE nama_lengkap ILIKE '%Siti Rahmawati%';
   `);
 

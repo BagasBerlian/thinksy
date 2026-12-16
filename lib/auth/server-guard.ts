@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const ADMIN_ROLES = ["admin_sekolah", "super_admin"] as const;
+export const ADMIN_ROLES = ["admin_sekolah"] as const;
 export const STAFF_ROLES = ["guru"] as const;
 export const STUDENT_ROLES = ["siswa"] as const;
 

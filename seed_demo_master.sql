@@ -29,13 +29,11 @@ VALUES
   ('c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Kelas 8B', now() - interval '30 days')
 ON CONFLICT (id) DO NOTHING;
 
--- 3. PROFIL 4 ROLE LENGKAP
+-- 3. PROFIL 3 ROLE LENGKAP
 -- Catatan: Profil dapat langsung di-link atau dibuat di tabel profil
 INSERT INTO profil (id, sekolah_id, nama_lengkap, peran, poin, streak)
 VALUES
-  -- 👑 1. Super Admin
-  ('11111111-1111-1111-1111-111111111111', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Bapak Hendra Wijaya, M.Cs (Super Admin)', 'super_admin', 0, 0),
-  -- 🏫 2. Admin Sekolah
+  -- 🏫 1. Admin Sekolah
   ('22222222-2222-2222-2222-222222222222', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Ibu Ratna Kumalasari, S.Pd (Admin Sekolah)', 'admin_sekolah', 0, 0),
   -- 👨‍🏫 3. Guru Matematika
   ('33333333-3333-3333-3333-333333333333', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Ibu Siti Rahmawati, M.Pd (Guru Matematika)', 'guru', 0, 0),
@@ -63,7 +61,7 @@ ON CONFLICT (siswa_id, tanggal) DO UPDATE SET
   status = EXCLUDED.status,
   waktu_masuk = EXCLUDED.waktu_masuk;
 
--- 5. LOG PENGGUNAAN AI (UNTUK GRAFIK BIAYA SUPER ADMIN & GURU)
+-- 5. LOG PENGGUNAAN AI (UNTUK GRAFIK BIAYA ADMIN & GURU)
 INSERT INTO log_ai (sekolah_id, pengguna_id, fitur, prompt_tokens, completion_tokens, total_tokens, biaya_usd, dibuat_pada)
 VALUES
   ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', '44444444-4444-4444-4444-444444444444', 'tutor_sokratik', 180, 240, 420, 0.0000855, now() - interval '2 hours'),

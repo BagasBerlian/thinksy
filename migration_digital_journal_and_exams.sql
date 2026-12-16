@@ -103,7 +103,7 @@ DROP POLICY IF EXISTS "ujian: kelola guru & admin" ON ujian;
 CREATE POLICY "ujian: kelola guru & admin"
   ON ujian FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 -- 5. TABEL UJIAN_SOAL (Relasi Ujian dengan Bank Soal)
@@ -127,7 +127,7 @@ DROP POLICY IF EXISTS "ujian_soal: kelola guru & admin" ON ujian_soal;
 CREATE POLICY "ujian_soal: kelola guru & admin"
   ON ujian_soal FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 -- 6. TABEL SESI UJIAN (Server-timed session tracking)
@@ -159,14 +159,14 @@ DROP POLICY IF EXISTS "sesi_ujian: guru & admin bisa lihat" ON sesi_ujian;
 CREATE POLICY "sesi_ujian: guru & admin bisa lihat"
   ON sesi_ujian FOR SELECT
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 DROP POLICY IF EXISTS "sesi_ujian: guru update nilai" ON sesi_ujian;
 CREATE POLICY "sesi_ujian: guru update nilai"
   ON sesi_ujian FOR UPDATE
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 -- 7. TABEL JAWABAN UJIAN
@@ -197,7 +197,7 @@ DROP POLICY IF EXISTS "jawaban_ujian: guru & admin lihat & koreksi" ON jawaban_u
 CREATE POLICY "jawaban_ujian: guru & admin lihat & koreksi"
   ON jawaban_ujian FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 -- 8. TABEL AUDIT LOG
@@ -218,7 +218,7 @@ DROP POLICY IF EXISTS "audit_log: admin lihat sekolahnya" ON audit_log;
 CREATE POLICY "audit_log: admin lihat sekolahnya"
   ON audit_log FOR SELECT
   USING (EXISTS (
-    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran = 'admin_sekolah'
   ));
 
 DROP POLICY IF EXISTS "audit_log: insert authenticated" ON audit_log;

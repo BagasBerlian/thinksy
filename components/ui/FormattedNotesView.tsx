@@ -17,7 +17,8 @@ interface FormattedNotesViewProps {
  * - • or - at line start -> bulleted list item
  * - [Tag] at line start -> pill badge
  */
-export function FormattedNotesView({
+export function FormattedNot
+esView({
   content,
   className = "",
   emptyPlaceholder = "Belum ada catatan materi tambahan.",

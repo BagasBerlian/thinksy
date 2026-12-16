@@ -39,7 +39,7 @@ DROP TYPE IF EXISTS fitur_ai CASCADE;
 -- STEP 1: BUAT ENUM TYPES
 -- ============================================================
 
-CREATE TYPE peran AS ENUM ('super_admin', 'admin_sekolah', 'guru', 'siswa');
+CREATE TYPE peran AS ENUM ('admin_sekolah', 'guru', 'siswa');
 CREATE TYPE tipe_soal AS ENUM ('pilihan_ganda', 'esai');
 CREATE TYPE tingkat_soal AS ENUM ('mudah', 'sedang', 'sulit');
 CREATE TYPE status_soal AS ENUM ('draft', 'review', 'dipublikasi', 'diarsipkan');
@@ -341,10 +341,6 @@ CREATE POLICY "profil: baca profil sendiri"
 CREATE POLICY "profil: update profil sendiri"
   ON profil FOR UPDATE USING (auth.uid() = id);
 
-CREATE POLICY "profil: super_admin lihat semua"
-  ON profil FOR SELECT
-  USING (public.check_user_role('super_admin'));
-
 CREATE POLICY "profil: user login bisa baca leaderboard siswa"
   ON profil FOR SELECT
   USING (auth.uid() IS NOT NULL AND peran = 'siswa');
@@ -353,9 +349,9 @@ CREATE POLICY "profil: user login bisa baca leaderboard siswa"
 CREATE POLICY "sekolah: user login bisa baca"
   ON sekolah FOR SELECT USING (auth.uid() IS NOT NULL);
 
-CREATE POLICY "sekolah: super_admin kelola"
+CREATE POLICY "sekolah: admin_sekolah kelola"
   ON sekolah FOR ALL
-  USING (EXISTS (SELECT 1 FROM profil WHERE id = auth.uid() AND peran = 'super_admin'));
+  USING (EXISTS (SELECT 1 FROM profil WHERE id = auth.uid() AND peran = 'admin_sekolah'));
 
 -- RLS: bab
 CREATE POLICY "bab: user login bisa baca"
@@ -364,7 +360,7 @@ CREATE POLICY "bab: user login bisa baca"
 CREATE POLICY "bab: guru/admin kelola"
   ON bab FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah')
   ));
 
 -- RLS: materi
@@ -374,7 +370,7 @@ CREATE POLICY "materi: user login bisa baca"
 CREATE POLICY "materi: guru/admin kelola"
   ON materi FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah')
   ));
 
 -- View Aman & RLS: soal
@@ -384,14 +380,14 @@ CREATE POLICY "materi: guru/admin kelola"
 CREATE POLICY "soal: guru/admin baca & kelola semua"
   ON soal FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah')
   ));
 
 -- RLS: opsi_soal
 CREATE POLICY "opsi_soal: guru/admin kelola"
   ON opsi_soal FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah')
   ));
 
 -- Secure Views untuk Siswa (Tanpa kunci_jawaban, pembahasan, dan benar)
@@ -429,7 +425,7 @@ CREATE POLICY "sesi: guru/admin lihat di sekolahnya"
   ON sesi FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM profil p
-    WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+    WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
   ));
 
 -- RLS: jawaban
@@ -440,7 +436,7 @@ CREATE POLICY "jawaban: siswa kelola jawabannya"
 CREATE POLICY "jawaban: guru/admin bisa lihat"
   ON jawaban FOR SELECT
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('guru', 'admin_sekolah')
   ));
 
 -- RLS: percakapan_tutor
@@ -449,10 +445,10 @@ CREATE POLICY "percakapan_tutor: siswa kelola percakapannya"
   USING (EXISTS (SELECT 1 FROM sesi WHERE id = percakapan_tutor.sesi_id AND siswa_id = auth.uid()));
 
 -- RLS: log_ai
-CREATE POLICY "log_ai: admin/super lihat log"
+CREATE POLICY "log_ai: admin lihat log"
   ON log_ai FOR SELECT
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran IN ('admin_sekolah', 'super_admin')
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran = 'admin_sekolah'
   ));
 
 CREATE POLICY "log_ai: insert oleh user login"
@@ -499,10 +495,10 @@ CREATE TABLE IF NOT EXISTS undangan (
 -- RLS: undangan
 ALTER TABLE undangan ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "undangan: super_admin kelola semua"
+CREATE POLICY "undangan: admin_sekolah kelola semua"
   ON undangan FOR ALL
   USING (EXISTS (
-    SELECT 1 FROM profil WHERE id = auth.uid() AND peran = 'super_admin'
+    SELECT 1 FROM profil WHERE id = auth.uid() AND peran = 'admin_sekolah'
   ));
 
 CREATE POLICY "undangan: baca undangan sendiri by email"

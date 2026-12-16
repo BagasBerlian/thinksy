@@ -68,7 +68,7 @@ async function runMigration() {
     DROP POLICY IF EXISTS "agenda_akademik_modify_staff" ON agenda_akademik;
     CREATE POLICY "agenda_akademik_modify_staff" ON agenda_akademik FOR ALL USING (
       EXISTS (
-        SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah', 'super_admin')
+        SELECT 1 FROM profil p WHERE p.id = auth.uid() AND p.peran IN ('guru', 'admin_sekolah')
       )
     );
 

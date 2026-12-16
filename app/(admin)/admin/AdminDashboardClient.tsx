@@ -355,11 +355,7 @@ export default function AdminDashboardClient({
         adminName={adminProfile.nama_lengkap}
         adminEmail={adminProfile.email}
         adminPhoto={adminProfile.foto_url}
-        adminRoleLabel={
-          adminProfile.peran === "super_admin"
-            ? "Super Admin"
-            : "Administrator Sekolah"
-        }
+        adminRoleLabel="Administrator Sekolah"
         schoolName={adminProfile.sekolahNama || "SMK Muhammadiyah 1"}
       />
 
