@@ -22,6 +22,8 @@ type EditableStatus = Exclude<UiStatus, "belum_absen">;
 interface TeacherClassOption {
   id: string;
   nama_kelas: string;
+  accessReason?: "wali_kelas" | "jadwal_hari_ini" | "penugasan_admin" | "admin_sekolah";
+  todayDayName?: string;
 }
 
 interface StudentPresensiRow {
@@ -322,9 +324,21 @@ export default function GuruClassroomPresensiView({
             </div>
 
             {selectedKelasObj && (
-              <span className="text-xs font-medium text-slate-500">
-                {students.length} siswa terdaftar di Kelas {selectedKelasObj.nama_kelas}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-500">
+                  {students.length} siswa terdaftar di Kelas {selectedKelasObj.nama_kelas}
+                </span>
+                {selectedKelasObj.accessReason === "wali_kelas" && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    Wali Kelas
+                  </span>
+                )}
+                {selectedKelasObj.accessReason === "jadwal_hari_ini" && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Jadwal Mengajar Hari Ini
+                  </span>
+                )}
+              </div>
             )}
           </div>
 
@@ -362,10 +376,10 @@ export default function GuruClassroomPresensiView({
           <div className="py-12 text-center space-y-2">
             <Users className="w-10 h-10 text-slate-300 mx-auto" />
             <h3 className="text-sm font-bold text-slate-700">
-              Belum Ada Kelas yang Anda Ampu
+              Belum Ada Kelas untuk Diatur Hari Ini
             </h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Daftar kelas hanya menampilkan kelas yang memang diampu atau dipegang oleh akun guru Anda.
+              Hanya Wali Kelas atau guru yang terjadwal mengajar di kelas tersebut pada hari ini yang dapat mengubah status presensi.
             </p>
           </div>
         ) : filteredStudents.length === 0 ? (

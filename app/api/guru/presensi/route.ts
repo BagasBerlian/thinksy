@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getDbPool } from "@/lib/db";
 import { requireApiAuth, STAFF_ROLES } from "@/lib/auth/server-guard";
 import { getTeacherAssignedKelas } from "@/lib/teacher-kelas";
-import { getWIBDateString } from "@/lib/streak";
+import { getWIBDateString, getWIBDayName } from "@/lib/streak";
 
 type UiPresensiStatus = "hadir" | "izin" | "sakit" | "alpha" | "belum_absen";
 
@@ -56,16 +57,20 @@ export async function GET(request: Request) {
 
     const adminDb = createAdminClient();
     const todayWIB = getWIBDateString();
+    const todayDayName = getWIBDayName();
     const { searchParams } = new URL(request.url);
     const requestedKelasId = searchParams.get("kelasId");
 
-    // 1. Ambil daftar kelas yang benar-benar diampu / dipegang guru ini
-    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id);
+    // 1. Ambil daftar kelas yang berhak diatur guru ini hari ini (Wali Kelas / Jadwal Hari Ini)
+    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id, {
+      role: auth.profil?.peran,
+    });
 
     if (teacherClasses.length === 0) {
       return NextResponse.json({
         success: true,
         tanggal: todayWIB,
+        hari: todayDayName,
         classes: [],
         selectedKelasId: null,
         presensi: [],
@@ -164,6 +169,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       tanggal: todayWIB,
+      hari: todayDayName,
       classes: teacherClasses,
       selectedKelasId: activeKelas.id,
       presensi: presensiList,
@@ -199,12 +205,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "kelasId wajib disertakan." }, { status: 400 });
     }
 
-    // Validasi kelas benar-benar diampu oleh guru ini
-    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id);
+    // Validasi kelas benar-benar berhak diakses guru ini pada hari ini (Wali Kelas / Jadwal Hari Ini)
+    const teacherClasses = await getTeacherAssignedKelas(adminDb, auth.user.id, {
+      role: auth.profil?.peran,
+    });
     const ownedKelas = teacherClasses.find((k) => k.id === kelasId);
     if (!ownedKelas) {
       return NextResponse.json(
-        { error: "Anda tidak memiliki akses mengubah presensi kelas ini." },
+        { error: "Anda tidak memiliki jadwal mengajar atau hak perwalian di kelas ini pada hari ini." },
         { status: 403 }
       );
     }
@@ -268,54 +276,59 @@ export async function POST(request: Request) {
       );
     }
 
-    // Pertahankan waktu_masuk yang sudah ada jika siswa sudah absen sebelumnya hari ini
-    const { data: existingToday } = await adminDb
-      .from("presensi")
-      .select("siswa_id, waktu_masuk")
-      .eq("tanggal", todayWIB)
-      .in("siswa_id", targetIds);
+    // Simpan perubahan presensi langsung melalui koneksi PostgreSQL server-side (aman dari RLS anon)
+    const pool = getDbPool();
+    const { rows: existingToday } = await pool.query(
+      `SELECT siswa_id, waktu_masuk
+       FROM public.presensi
+       WHERE tanggal = $1::date AND siswa_id = ANY($2::uuid[])`,
+      [todayWIB, targetIds]
+    );
 
     const existingWaktuMap = new Map<string, string>();
     (existingToday || []).forEach((row: any) => {
-      if (row.waktu_masuk) existingWaktuMap.set(row.siswa_id, row.waktu_masuk);
+      if (row.waktu_masuk) {
+        existingWaktuMap.set(String(row.siswa_id), new Date(row.waktu_masuk).toISOString());
+      }
     });
 
     const nowIso = new Date().toISOString();
-    const upsertPayloads = parsedUpdates.map((u) => ({
-      siswa_id: u.siswaId,
-      tanggal: todayWIB,
-      status: u.dbStatus,
-      waktu_masuk: existingWaktuMap.get(u.siswaId) || nowIso,
-    }));
-
-    const { data: savedRows, error: upsertErr } = await adminDb
-      .from("presensi")
-      .upsert(upsertPayloads, { onConflict: "siswa_id,tanggal" })
-      .select("id, siswa_id, tanggal, waktu_masuk, status");
-
-    if (upsertErr) {
-      return NextResponse.json(
-        { error: "Gagal menyimpan perubahan presensi: " + upsertErr.message },
-        { status: 500 }
+    const savedRows: any[] = [];
+    for (const u of parsedUpdates) {
+      const waktuMasuk = existingWaktuMap.get(u.siswaId) || nowIso;
+      const { rows: upserted } = await pool.query(
+        `INSERT INTO public.presensi (siswa_id, tanggal, status, waktu_masuk)
+         VALUES ($1::uuid, $2::date, $3, $4::timestamptz)
+         ON CONFLICT (siswa_id, tanggal) DO UPDATE
+         SET status = EXCLUDED.status,
+             waktu_masuk = COALESCE(public.presensi.waktu_masuk, EXCLUDED.waktu_masuk)
+         RETURNING id, siswa_id, tanggal, waktu_masuk, status`,
+        [u.siswaId, todayWIB, u.dbStatus, waktuMasuk]
       );
+      if (upserted[0]) savedRows.push(upserted[0]);
     }
 
     return NextResponse.json({
       success: true,
       tanggal: todayWIB,
       kelasId: ownedKelas.id,
-      updatedCount: savedRows?.length || 0,
-      records: (savedRows || []).map((r: any) => ({
-        id: r.id,
-        siswa_id: r.siswa_id,
+      updatedCount: savedRows.length,
+      records: savedRows.map((r: any) => ({
+        id: String(r.id),
+        siswa_id: String(r.siswa_id),
         status: normalizeUiStatus(r.status),
         raw_status: r.status,
         waktu_masuk: formatWibTime(r.waktu_masuk),
+        is_terlambat: Boolean(
+          r.status &&
+            (String(r.status).toLowerCase().includes("terlambat") ||
+              String(r.status).toLowerCase().includes("telat"))
+        ),
       })),
       message:
         parsedUpdates.length === 1
           ? `Status presensi berhasil diperbarui menjadi ${parsedUpdates[0].dbStatus}.`
-          : `${savedRows?.length || 0} status presensi siswa berhasil disimpan.`,
+          : `${savedRows.length} status presensi siswa berhasil disimpan.`,
     });
   } catch (err: any) {
     console.error("[PRESENSI POST ERROR]", err);

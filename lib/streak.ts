@@ -20,6 +20,20 @@ export function getWIBDateString(date: Date = new Date()): string {
 }
 
 /**
+ * Mendapatkan nama hari dalam bahasa Indonesia untuk zona waktu Asia/Jakarta (WIB)
+ * contoh: "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"
+ */
+export function getWIBDayName(date: Date = new Date()): string {
+  const raw = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "Asia/Jakarta",
+    weekday: "long",
+  }).format(date);
+  const clean = raw.trim();
+  if (!clean) return "Senin";
+  return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+}
+
+/**
  * Mendapatkan tanggal kemarin dalam format YYYY-MM-DD zona waktu WIB
  */
 export function getYesterdayWIBDateString(date: Date = new Date()): string {

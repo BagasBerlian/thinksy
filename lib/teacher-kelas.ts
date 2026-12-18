@@ -1,11 +1,21 @@
 import fs from "fs";
 import path from "path";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getDbPool } from "@/lib/db";
+import { getWIBDayName } from "@/lib/streak";
+
+export type TeacherKelasAccessReason =
+  | "wali_kelas"
+  | "jadwal_hari_ini"
+  | "penugasan_admin"
+  | "admin_sekolah";
 
 export interface TeacherKelasItem {
   id: string;
   nama_kelas: string;
   sekolah_id: string | null;
+  accessReason?: TeacherKelasAccessReason;
+  todayDayName?: string;
 }
 
 const ASSIGNMENTS_FILE = path.join(
@@ -36,24 +46,93 @@ export function writeTeacherAssignmentsMap(map: Record<string, string[]>) {
 }
 
 /**
- * Mengambil daftar kelas rombel (mis. 8A, 8B, 8C) yang benar-benar diampu
- * atau dipegang oleh guru tertentu (`wali_kelas_id` di tabel `kelas` atau
- * pemetaan pengampu di `data/guru_kelas_assignments.json`).
+ * Mengambil daftar kelas rombel (mis. 8A, 8B, 8C) yang boleh diakses oleh guru pada hari ini:
+ * 1. Admin sekolah -> semua kelas.
+ * 2. Wali kelas (`kelas.wali_kelas_id === teacherId`) -> selalu punya akses ke kelas perwaliannya.
+ * 3. Guru mapel yang memiliki jadwal pada hari ini (WIB) di tabel `jadwal_kelas` untuk kelas tersebut.
+ * 4. Fallback transisi: jika suatu kelas BELUM memiliki jadwal sama sekali di `jadwal_kelas`,
+ *    gunakan pemetaan pengampu di `data/guru_kelas_assignments.json`.
  */
 export async function getTeacherAssignedKelas(
   adminDb: SupabaseClient,
-  teacherId: string
+  teacherId: string,
+  options?: { role?: string | null; date?: Date }
 ): Promise<TeacherKelasItem[]> {
   if (!teacherId) return [];
 
-  const { data: allKelas, error } = await adminDb
-    .from("kelas")
-    .select("id, nama_kelas, sekolah_id, wali_kelas_id")
-    .order("nama_kelas", { ascending: true });
+  const todayDayName = getWIBDayName(options?.date);
+  const todayNorm = todayDayName.toLowerCase().trim();
 
-  if (error || !allKelas) {
-    console.error("[TEACHER KELAS] Error fetching kelas:", error);
-    return [];
+  let allKelas: Array<{
+    id: string;
+    nama_kelas: string;
+    sekolah_id: string | null;
+    wali_kelas_id: string | null;
+  }> = [];
+
+  try {
+    const pool = getDbPool();
+    const { rows } = await pool.query(
+      `SELECT id, nama_kelas, sekolah_id, wali_kelas_id
+       FROM public.kelas
+       ORDER BY nama_kelas ASC`
+    );
+    allKelas = rows.map((r: any) => ({
+      id: String(r.id),
+      nama_kelas: String(r.nama_kelas),
+      sekolah_id: r.sekolah_id ? String(r.sekolah_id) : null,
+      wali_kelas_id: r.wali_kelas_id ? String(r.wali_kelas_id) : null,
+    }));
+  } catch {
+    const { data, error } = await adminDb
+      .from("kelas")
+      .select("id, nama_kelas, sekolah_id, wali_kelas_id")
+      .order("nama_kelas", { ascending: true });
+    if (error || !data) {
+      console.error("[TEACHER KELAS] Error fetching kelas:", error);
+      return [];
+    }
+    allKelas = data.map((k: any) => ({
+      id: String(k.id),
+      nama_kelas: String(k.nama_kelas),
+      sekolah_id: k.sekolah_id ? String(k.sekolah_id) : null,
+      wali_kelas_id: k.wali_kelas_id ? String(k.wali_kelas_id) : null,
+    }));
+  }
+
+  if (options?.role === "admin_sekolah") {
+    return allKelas.map((k) => ({
+      id: k.id,
+      nama_kelas: k.nama_kelas,
+      sekolah_id: k.sekolah_id,
+      accessReason: "admin_sekolah" as const,
+      todayDayName,
+    }));
+  }
+
+  // Ambil jadwal pelajaran dari public.jadwal_kelas untuk menentukan kelas yang diajar hari ini
+  const classesWithAnySchedule = new Set<string>();
+  const classesScheduledTodayForTeacher = new Set<string>();
+  try {
+    const pool = getDbPool();
+    const { rows: jadwalRows } = await pool.query(
+      `SELECT kelas_id, guru_id, LOWER(TRIM(hari)) AS hari_norm
+       FROM public.jadwal_kelas`
+    );
+    for (const row of jadwalRows) {
+      if (!row.kelas_id) continue;
+      const kId = String(row.kelas_id);
+      classesWithAnySchedule.add(kId);
+      if (
+        row.guru_id &&
+        String(row.guru_id) === teacherId &&
+        String(row.hari_norm || "") === todayNorm
+      ) {
+        classesScheduledTodayForTeacher.add(kId);
+      }
+    }
+  } catch (err) {
+    console.warn("[TEACHER KELAS] jadwal_kelas query skipped:", err);
   }
 
   const assignmentsMap = readTeacherAssignmentsMap();
@@ -61,19 +140,47 @@ export async function getTeacherAssignedKelas(
     (assignmentsMap[teacherId] || []).map((val) => String(val).trim().toLowerCase())
   );
 
-  return allKelas
-    .filter((k) => {
-      if (k.wali_kelas_id && k.wali_kelas_id === teacherId) return true;
-      const idMatch = explicitTargets.has(String(k.id).trim().toLowerCase());
-      const nameMatch = explicitTargets.has(String(k.nama_kelas).trim().toLowerCase());
-      return idMatch || nameMatch;
-    })
-    .map((k) => ({
-      id: String(k.id),
-      nama_kelas: String(k.nama_kelas),
-      sekolah_id: k.sekolah_id ? String(k.sekolah_id) : null,
-    }))
-    .sort((a, b) => a.nama_kelas.localeCompare(b.nama_kelas, "id"));
+  const allowed: TeacherKelasItem[] = [];
+  for (const k of allKelas) {
+    if (k.wali_kelas_id && k.wali_kelas_id === teacherId) {
+      allowed.push({
+        id: k.id,
+        nama_kelas: k.nama_kelas,
+        sekolah_id: k.sekolah_id,
+        accessReason: "wali_kelas",
+        todayDayName,
+      });
+      continue;
+    }
+
+    if (classesScheduledTodayForTeacher.has(k.id)) {
+      allowed.push({
+        id: k.id,
+        nama_kelas: k.nama_kelas,
+        sekolah_id: k.sekolah_id,
+        accessReason: "jadwal_hari_ini",
+        todayDayName,
+      });
+      continue;
+    }
+
+    // Jika kelas ini belum memiliki jadwal di jadwal_kelas, fallback ke penugasan Admin
+    if (!classesWithAnySchedule.has(k.id)) {
+      const idMatch = explicitTargets.has(k.id.toLowerCase());
+      const nameMatch = explicitTargets.has(k.nama_kelas.toLowerCase());
+      if (idMatch || nameMatch) {
+        allowed.push({
+          id: k.id,
+          nama_kelas: k.nama_kelas,
+          sekolah_id: k.sekolah_id,
+          accessReason: "penugasan_admin",
+          todayDayName,
+        });
+      }
+    }
+  }
+
+  return allowed.sort((a, b) => a.nama_kelas.localeCompare(b.nama_kelas, "id"));
 }
 
 export function setTeacherAssignedKelasNames(

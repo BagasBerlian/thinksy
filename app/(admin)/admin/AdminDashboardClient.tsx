@@ -20,6 +20,8 @@ import {
   Award,
   Loader2,
   MapPin,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 interface AdminProfileProps {
@@ -129,7 +131,20 @@ interface KelasDetailData {
   };
 }
 
-type KelasSubTab = "presensi" | "biodata" | "cbt";
+type KelasSubTab = "presensi" | "biodata" | "cbt" | "jadwal";
+
+interface JadwalKelasItem {
+  id: string;
+  kelas_id: string;
+  guru_id: string | null;
+  mapel_id: string | null;
+  mata_pelajaran: string;
+  nama_guru: string;
+  hari: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  ruangan: string;
+}
 
 export default function AdminDashboardClient({
   adminProfile,
@@ -158,6 +173,22 @@ export default function AdminDashboardClient({
   const [kelasDetail, setKelasDetail] = useState<KelasDetailData | null>(null);
   const [loadingKelasDetail, setLoadingKelasDetail] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
+
+  // Jadwal Mapel & Wali Kelas state
+  const [jadwalList, setJadwalList] = useState<JadwalKelasItem[]>([]);
+  const [waliKelasId, setWaliKelasId] = useState<string>("");
+  const [loadingJadwal, setLoadingJadwal] = useState(false);
+  const [savingWaliKelas, setSavingWaliKelas] = useState(false);
+  const [addingJadwal, setAddingJadwal] = useState(false);
+  const [jadwalMapelSuggestions, setJadwalMapelSuggestions] = useState<
+    Array<{ id: string; nama_mapel: string; guru_id: string | null }>
+  >([]);
+  const [newJadwalHari, setNewJadwalHari] = useState<string>("Senin");
+  const [newJadwalGuruId, setNewJadwalGuruId] = useState<string>("");
+  const [newJadwalMapel, setNewJadwalMapel] = useState<string>("");
+  const [newJadwalJamMulai, setNewJadwalJamMulai] = useState<string>("07:30");
+  const [newJadwalJamSelesai, setNewJadwalJamSelesai] = useState<string>("09:00");
+  const [newJadwalRuangan, setNewJadwalRuangan] = useState<string>("Ruang Kelas");
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -235,6 +266,28 @@ export default function AdminDashboardClient({
     }
   }, []);
 
+  const fetchKelasJadwal = useCallback(async (kelasId: string) => {
+    if (!kelasId) return;
+    setLoadingJadwal(true);
+    try {
+      const res = await fetch(`/api/admin/jadwal?kelasId=${encodeURIComponent(kelasId)}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setJadwalList(Array.isArray(data.schedules) ? data.schedules : []);
+        setWaliKelasId(data.waliKelasId || "");
+        if (Array.isArray(data.mapels)) {
+          setJadwalMapelSuggestions(data.mapels);
+        }
+      }
+    } catch (err) {
+      console.warn("[ADMIN] Gagal memuat jadwal kelas:", err);
+    } finally {
+      setLoadingJadwal(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchOverview();
     fetchTeachers();
@@ -244,8 +297,91 @@ export default function AdminDashboardClient({
   useEffect(() => {
     if (selectedKelasId) {
       fetchKelasDetail(selectedKelasId);
+      fetchKelasJadwal(selectedKelasId);
     }
-  }, [selectedKelasId, fetchKelasDetail]);
+  }, [selectedKelasId, fetchKelasDetail, fetchKelasJadwal]);
+
+  const handleSaveWaliKelas = async (nextWaliId: string) => {
+    if (!selectedKelasId || savingWaliKelas) return;
+    setWaliKelasId(nextWaliId);
+    setSavingWaliKelas(true);
+    try {
+      const res = await fetch("/api/admin/jadwal", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kelasId: selectedKelasId,
+          waliKelasId: nextWaliId || null,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || "Wali Kelas berhasil diperbarui.");
+      } else {
+        showToast(data.error || "Gagal menyimpan Wali Kelas.");
+      }
+    } catch {
+      showToast("Terjadi kesalahan jaringan saat menyimpan Wali Kelas.");
+    } finally {
+      setSavingWaliKelas(false);
+    }
+  };
+
+  const handleAddJadwal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedKelasId || addingJadwal) return;
+    if (!newJadwalGuruId || !newJadwalMapel.trim()) {
+      showToast("Pilih guru pengajar dan isi nama mata pelajaran.");
+      return;
+    }
+    setAddingJadwal(true);
+    try {
+      const matchedMapel = jadwalMapelSuggestions.find(
+        (m) => m.nama_mapel.toLowerCase() === newJadwalMapel.trim().toLowerCase()
+      );
+      const res = await fetch("/api/admin/jadwal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kelasId: selectedKelasId,
+          guruId: newJadwalGuruId,
+          mapelId: matchedMapel?.id || null,
+          mataPelajaran: newJadwalMapel.trim(),
+          hari: newJadwalHari,
+          jamMulai: newJadwalJamMulai,
+          jamSelesai: newJadwalJamSelesai,
+          ruangan: newJadwalRuangan.trim() || `Ruang ${kelasDetail?.kelas?.nama_kelas || ""}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Gagal menambah jadwal.");
+        return;
+      }
+      setNewJadwalMapel("");
+      showToast(data.message || "Jadwal berhasil ditambahkan.");
+      await fetchKelasJadwal(selectedKelasId);
+    } catch {
+      showToast("Terjadi kesalahan jaringan.");
+    } finally {
+      setAddingJadwal(false);
+    }
+  };
+
+  const handleDeleteJadwal = async (id: string) => {
+    if (!selectedKelasId) return;
+    try {
+      const res = await fetch(`/api/admin/jadwal?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setJadwalList((prev) => prev.filter((item) => item.id !== id));
+        showToast("Jadwal mapel berhasil dihapus.");
+      }
+    } catch {
+      showToast("Gagal menghapus jadwal.");
+    }
+  };
 
   const handleToggleGuruKelas = async (teacher: GuruItem, kelasName: string) => {
     if (savingTeacherId) return;
@@ -790,9 +926,9 @@ export default function AdminDashboardClient({
                 </div>
               </div>
 
-              {/* 3 Tombol Utama: Presensi Siswa, Biodata Siswa, CBT Siswa */}
+              {/* 4 Tombol Utama: Presensi Siswa, Biodata Siswa, CBT Siswa, Jadwal Mapel */}
               <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
-                <div className="p-4 sm:px-6 bg-slate-100/80 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="p-4 sm:px-6 bg-slate-100/80 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setKelasSubTab("presensi")}
@@ -831,10 +967,23 @@ export default function AdminDashboardClient({
                     <Layers className="w-4 h-4" />
                     <span>CBT Siswa</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setKelasSubTab("jadwal")}
+                    className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer ${
+                      kelasSubTab === "jadwal"
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200"
+                    }`}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    <span>Jadwal Mapel</span>
+                  </button>
                 </div>
 
                 {/* Search bar untuk Presensi & Biodata */}
-                {kelasSubTab !== "cbt" && (
+                {(kelasSubTab === "presensi" || kelasSubTab === "biodata") && (
                   <div className="px-4 sm:px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs font-bold text-slate-600">
                       {kelasSubTab === "presensi"
@@ -1013,6 +1162,199 @@ export default function AdminDashboardClient({
                         ))}
                       </div>
                     )
+                  ) : kelasSubTab === "jadwal" ? (
+                    /* TAB D: JADWAL MAPEL HARIAN & WALI KELAS */
+                    <div className="space-y-6">
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            Wali Kelas {kelasDetail?.kelas?.nama_kelas || ""}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Wali Kelas selalu memiliki akses penuh untuk mengubah presensi kelas ini setiap hari.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={waliKelasId}
+                            onChange={(e) => handleSaveWaliKelas(e.target.value)}
+                            disabled={savingWaliKelas}
+                            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+                          >
+                            <option value="">-- Pilih Wali Kelas --</option>
+                            {teachers.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.nama_lengkap}
+                              </option>
+                            ))}
+                          </select>
+                          {savingWaliKelas && (
+                            <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+                          )}
+                        </div>
+                      </div>
+
+                      <form
+                        onSubmit={handleAddJadwal}
+                        className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                            Tambah Jadwal Mapel Harian (Kelas {kelasDetail?.kelas?.nama_kelas || ""})
+                          </h4>
+                          <span className="text-[11px] text-slate-500">
+                            Guru pada jadwal hari ini otomatis berhak mengatur presensi kelas ini
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                          <select
+                            value={newJadwalHari}
+                            onChange={(e) => setNewJadwalHari(e.target.value)}
+                            className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-600"
+                          >
+                            {["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"].map((hari) => (
+                              <option key={hari} value={hari}>
+                                {hari}
+                              </option>
+                            ))}
+                          </select>
+
+                          <select
+                            value={newJadwalGuruId}
+                            onChange={(e) => setNewJadwalGuruId(e.target.value)}
+                            required
+                            className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-600"
+                          >
+                            <option value="">Pilih Guru Pengajar...</option>
+                            {teachers.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.nama_lengkap}
+                              </option>
+                            ))}
+                          </select>
+
+                          <div className="sm:col-span-2 lg:col-span-1">
+                            <input
+                              type="text"
+                              list="admin-jadwal-mapel-list"
+                              value={newJadwalMapel}
+                              onChange={(e) => setNewJadwalMapel(e.target.value)}
+                              placeholder="Nama Mapel..."
+                              required
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:border-blue-600"
+                            />
+                            <datalist id="admin-jadwal-mapel-list">
+                              {jadwalMapelSuggestions.map((m) => (
+                                <option key={m.id} value={m.nama_mapel} />
+                              ))}
+                            </datalist>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="time"
+                              value={newJadwalJamMulai}
+                              onChange={(e) => setNewJadwalJamMulai(e.target.value)}
+                              className="w-full px-2 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800"
+                            />
+                            <span className="text-xs text-slate-400">-</span>
+                            <input
+                              type="time"
+                              value={newJadwalJamSelesai}
+                              onChange={(e) => setNewJadwalJamSelesai(e.target.value)}
+                              className="w-full px-2 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={newJadwalRuangan}
+                              onChange={(e) => setNewJadwalRuangan(e.target.value)}
+                              placeholder="Ruangan..."
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800"
+                            />
+                            <button
+                              type="submit"
+                              disabled={addingJadwal}
+                              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0"
+                            >
+                              {addingJadwal ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Plus className="w-3.5 h-3.5" />
+                              )}
+                              <span>Tambah</span>
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+
+                      {loadingJadwal ? (
+                        <div className="py-10 text-center">
+                          <Loader2 className="w-6 h-6 animate-spin text-blue-600 mx-auto" />
+                        </div>
+                      ) : jadwalList.length === 0 ? (
+                        <div className="py-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">
+                          Belum ada jadwal mapel untuk Kelas {kelasDetail?.kelas?.nama_kelas || ""}. Tambahkan jadwal di atas agar hak akses presensi guru mengikuti jadwal harian.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+                            .map((hari) => ({
+                              hari,
+                              items: jadwalList.filter(
+                                (j) => j.hari.toLowerCase() === hari.toLowerCase()
+                              ),
+                            }))
+                            .filter((group) => group.items.length > 0)
+                            .map((group) => (
+                              <div
+                                key={group.hari}
+                                className="rounded-2xl border border-slate-200 bg-white overflow-hidden"
+                              >
+                                <div className="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+                                  <span className="text-xs font-black text-slate-800">
+                                    {group.hari}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-slate-500">
+                                    {group.items.length} mapel
+                                  </span>
+                                </div>
+                                <div className="divide-y divide-slate-100">
+                                  {group.items.map((item) => (
+                                    <div
+                                      key={item.id}
+                                      className="p-3.5 flex items-start justify-between gap-2"
+                                    >
+                                      <div className="min-w-0 space-y-0.5">
+                                        <div className="text-xs font-bold text-slate-900 truncate">
+                                          {item.mata_pelajaran}
+                                        </div>
+                                        <div className="text-[11px] font-medium text-slate-600 truncate">
+                                          {item.nama_guru}
+                                        </div>
+                                        <div className="text-[10px] text-slate-400">
+                                          {item.jam_mulai} - {item.jam_selesai} WIB • {item.ruangan}
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteJadwal(item.id)}
+                                        title="Hapus jadwal"
+                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </div>
                   ) : /* TAB C: CBT SISWA */
                   (kelasDetail?.cbt.exams || []).length === 0 ? (
                     <div className="py-10 text-center space-y-2">
