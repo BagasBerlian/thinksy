@@ -1,16 +1,18 @@
 "use client";
 
 import {
-  Home,
-  Users,
+  LayoutDashboard,
+  Calendar,
+  Database,
   Layers,
   Settings,
 } from "lucide-react";
 
 export type AdminNavView =
-  | "home"
-  | "kelola_guru"
-  | "kelola_kelas"
+  | "dashboard"
+  | "calendar"
+  | "management_data"
+  | "management_class"
   | "pengaturan";
 
 interface AdminSidebarProps {
@@ -18,8 +20,6 @@ interface AdminSidebarProps {
   activeView: AdminNavView;
   onSelectView: (view: AdminNavView) => void;
   onCloseMobile?: () => void;
-  guruCount?: number;
-  kelasCount?: number;
 }
 
 export default function AdminSidebar({
@@ -27,8 +27,6 @@ export default function AdminSidebar({
   activeView,
   onSelectView,
   onCloseMobile,
-  guruCount,
-  kelasCount,
 }: AdminSidebarProps) {
   if (!isOpen) return null;
 
@@ -40,28 +38,27 @@ export default function AdminSidebar({
   const navItems: Array<{
     id: AdminNavView;
     label: string;
-    icon: typeof Home;
-    badge?: string;
-    badgeClass?: string;
+    icon: typeof LayoutDashboard;
   }> = [
     {
-      id: "home",
-      label: "Home",
-      icon: Home,
+      id: "dashboard",
+      label: "Dashboard",
+      icon: LayoutDashboard,
     },
     {
-      id: "kelola_guru",
-      label: "Kelola Guru",
-      icon: Users,
-      badge: typeof guruCount === "number" ? String(guruCount) : "Supabase",
-      badgeClass: "bg-[#E8F0FE] text-[#1967D2]",
+      id: "calendar",
+      label: "Calendar",
+      icon: Calendar,
     },
     {
-      id: "kelola_kelas",
-      label: "Kelola Kelas",
+      id: "management_data",
+      label: "Management Data",
+      icon: Database,
+    },
+    {
+      id: "management_class",
+      label: "Management Class",
       icon: Layers,
-      badge: typeof kelasCount === "number" ? `${kelasCount} Kelas` : "Aktif",
-      badgeClass: "bg-[#E6F4EA] text-[#137333]",
     },
     {
       id: "pengaturan",
@@ -81,29 +78,18 @@ export default function AdminSidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`w-full flex items-center justify-between px-6 py-3 rounded-r-full mr-3 text-sm font-medium transition cursor-pointer text-left ${
+              className={`w-full flex items-center gap-4 px-6 py-3 rounded-r-full mr-3 text-sm font-medium transition cursor-pointer text-left ${
                 isActive
                   ? "bg-[#D3E3FD] text-[#041E49] font-semibold"
                   : "text-[#444746] hover:bg-slate-100/80"
               }`}
             >
-              <div className="flex items-center gap-4 min-w-0">
-                <Icon
-                  className={`w-5 h-5 shrink-0 ${
-                    isActive ? "text-[#041E49]" : "text-[#444746]"
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-              {item.badge && (
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
-                    item.badgeClass || "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
+              <Icon
+                className={`w-5 h-5 shrink-0 ${
+                  isActive ? "text-[#041E49]" : "text-[#444746]"
+                }`}
+              />
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}
