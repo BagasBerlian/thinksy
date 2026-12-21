@@ -23,6 +23,8 @@ export type AdminNavView =
 
 interface AdminSidebarProps {
   isOpen?: boolean;
+  isDesktopOpen?: boolean;
+  isMobileOpen?: boolean;
   activeView: AdminNavView;
   onSelectView: (view: AdminNavView) => void;
   onCloseMobile?: () => void;
@@ -30,16 +32,36 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({
   isOpen = true,
+  isDesktopOpen,
+  isMobileOpen,
   activeView,
   onSelectView,
   onCloseMobile,
 }: AdminSidebarProps) {
   const [isManagementDataOpen, setIsManagementDataOpen] = useState(true);
 
-  if (!isOpen) return null;
+  const usesResponsiveShell =
+    isDesktopOpen !== undefined || isMobileOpen !== undefined;
+
+  if (!usesResponsiveShell && !isOpen) return null;
+
+  const responsiveVisibilityClass = usesResponsiveShell
+    ? `${isMobileOpen ? "flex" : "hidden"} ${
+        isDesktopOpen !== false ? "lg:flex" : "lg:hidden"
+      }`
+    : "flex";
+
+  const closeMobileOnly = () => {
+    if (!onCloseMobile) return;
+    if (usesResponsiveShell) {
+      onCloseMobile();
+    } else if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      onCloseMobile();
+    }
+  };
 
   const handleSelect = (view: AdminNavView) => {
-    if (onCloseMobile) onCloseMobile();
+    closeMobileOnly();
     onSelectView(view);
   };
 
@@ -73,7 +95,9 @@ export default function AdminSidebar({
   };
 
   return (
-    <aside className="fixed top-16 left-0 bottom-0 w-68 sm:w-72 bg-white border-r border-slate-200/80 z-30 flex flex-col py-3 select-none overflow-y-auto">
+    <aside
+      className={`fixed top-16 left-0 bottom-0 w-68 sm:w-72 bg-white border-r border-slate-200/80 z-30 ${responsiveVisibilityClass} flex-col py-3 select-none overflow-y-auto shadow-lg lg:shadow-none`}
+    >
       <div className="space-y-1">
         {renderItem("dashboard", "Dashboard", LayoutDashboard)}
         {renderItem("calendar", "Calendar", Calendar)}
