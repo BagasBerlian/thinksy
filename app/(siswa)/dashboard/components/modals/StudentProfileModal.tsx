@@ -34,7 +34,7 @@ export default function StudentProfileModal({
   onClose,
   studentName = "Siswa",
   studentEmail = "siswa@sekolah.sch.id",
-  namaKelas = "Kelas 8",
+  namaKelas = "",
   nis,
   nisn,
   jurusan,
@@ -42,7 +42,7 @@ export default function StudentProfileModal({
   fotoUrl,
   sekolahData,
   onOpenSettings,
-  waliKelas = "Ibu Siti Rahmawati, M.Pd.",
+  waliKelas = "",
 }: StudentProfileModalProps) {
   const [profileState, setProfileState] = useState<StudentCardProfile>(() => {
     return getStoredStudentProfile({
@@ -84,7 +84,10 @@ export default function StudentProfileModal({
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(" ");
 
-  const activeClass = profileState.nama_kelas || namaKelas || "Kelas 8";
+  const activeClass =
+    (namaKelas && namaKelas !== "-" ? namaKelas : "") ||
+    (jurusan && jurusan !== "-" ? jurusan : "") ||
+    (profileState.nama_kelas && profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "");
   const displayPhoto = getStoredStudentPhoto(profileState.foto_url || fotoUrl);
   const schoolName = sekolahData?.nama || "SMK Muhammadiyah 1";
 
@@ -149,7 +152,7 @@ export default function StudentProfileModal({
         {/* Garis Pemisah */}
         <div className="my-4 border-t border-slate-100" />
 
-        {/* Informasi Akademik: Kelas & Wali Kelas saja */}
+        {/* Informasi Akademik: Jurusan & Wali Kelas (terhubung dengan pengaturan Admin) */}
         <div className="space-y-2">
           <div className="text-xs font-bold text-slate-800">
             Informasi Akademik
@@ -157,11 +160,21 @@ export default function StudentProfileModal({
           <div className="space-y-1.5 pt-0.5">
             <div className="flex items-center gap-2.5 text-xs text-slate-700">
               <GraduationCap className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>{activeClass}</span>
+              <span>
+                Jurusan:{" "}
+                <strong className="font-semibold text-slate-900">
+                  {activeClass || "Belum diatur"}
+                </strong>
+              </span>
             </div>
             <div className="flex items-center gap-2.5 text-xs text-slate-700">
               <User className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>Wali Kelas: {waliKelas || "Ibu Siti Rahmawati, M.Pd."}</span>
+              <span>
+                Wali Kelas:{" "}
+                <strong className="font-semibold text-slate-900">
+                  {waliKelas && waliKelas !== "-" ? waliKelas : "Belum diatur"}
+                </strong>
+              </span>
             </div>
           </div>
         </div>

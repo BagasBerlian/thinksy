@@ -79,6 +79,7 @@ interface DaftarUjianClientProps {
     checkInStatus?: string | null;
     tingkat_kelas?: number;
     nama_kelas?: string;
+    wali_kelas_nama?: string | null;
     nisn?: string | null;
     nis?: string | null;
     jurusan?: string | null;
@@ -590,8 +591,8 @@ export default function DaftarUjianClient({
           studentName={userProfile.nama_lengkap}
           studentPhoto={userProfile.foto_url}
           studentEmail={userProfile.email}
-          studentClass={userProfile.nama_kelas || "-"}
-          waliKelas="Ibu Siti Rahmawati, M.Pd."
+          studentClass={userProfile.nama_kelas || ""}
+          waliKelas={userProfile.wali_kelas_nama || ""}
           isCheckedIn={isCheckedIn}
           checkInStatus={checkInStatus}
           checkInTime={checkInTime}
@@ -847,7 +848,8 @@ export default function DaftarUjianClient({
             onClose={() => setIsProfileModalOpen(false)}
             studentName={userProfile.nama_lengkap}
             studentEmail={userProfile.email}
-            namaKelas={userProfile.nama_kelas || "-"}
+            namaKelas={userProfile.nama_kelas || ""}
+            waliKelas={userProfile.wali_kelas_nama || ""}
             fotoUrl={userProfile.foto_url}
             sekolahData={sekolahData}
           />

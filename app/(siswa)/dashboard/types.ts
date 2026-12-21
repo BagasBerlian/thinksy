@@ -214,6 +214,7 @@ export interface StudentDashboardProps {
     tingkat_kelas?: number;
     kelas_id?: string | null;
     nama_kelas?: string;
+    wali_kelas_nama?: string | null;
     nisn?: string | null;
     nis?: string | null;
     jurusan?: string | null;

@@ -15,6 +15,13 @@ import {
   Clock,
 } from "lucide-react";
 
+interface AvailableKelasOption {
+  id: string;
+  nama_kelas: string;
+  wali_kelas_id: string | null;
+  wali_kelas_nama: string | null;
+}
+
 interface TeacherRecord {
   id: string;
   nama_lengkap: string;
@@ -27,6 +34,7 @@ interface TeacherRecord {
   foto_url: string | null;
   sekolah_nama: string;
   wali_kelas: string[];
+  wali_kelas_ids: string[];
   assigned_kelas: string[];
   mapel_list: string[];
   completeness: {
@@ -74,6 +82,7 @@ function getTodayIso(): string {
 export default function AdminDataGuruView() {
   const [activeTab, setActiveTab] = useState<GuruSubTab>("kelengkapan");
   const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
+  const [availableKelas, setAvailableKelas] = useState<AvailableKelasOption[]>([]);
   const [loadingTeachers, setLoadingTeachers] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [completenessFilter, setCompletenessFilter] = useState<"all" | "complete" | "incomplete">("all");
@@ -114,6 +123,7 @@ export default function AdminDataGuruView() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Gagal memuat data guru.");
       setTeachers(Array.isArray(data.teachers) ? data.teachers : []);
+      setAvailableKelas(Array.isArray(data.availableKelas) ? data.availableKelas : []);
     } catch (err: any) {
       setErrorMsg(err?.message || "Gagal memuat data guru.");
     } finally {
@@ -180,6 +190,7 @@ export default function AdminDataGuruView() {
           jenis_kelamin: editingTeacher.jenis_kelamin,
           tempat_lahir: editingTeacher.tempat_lahir,
           tanggal_lahir: editingTeacher.tanggal_lahir,
+          wali_kelas_ids: editingTeacher.wali_kelas_ids || [],
         }),
       });
       const data = await res.json();
@@ -883,6 +894,60 @@ export default function AdminDataGuruView() {
                     }
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900 focus:outline-none focus:border-slate-600"
                   />
+                </div>
+
+                <div className="sm:col-span-2 pt-2 border-t border-slate-100">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Wali Kelas Jurusan
+                  </label>
+                  <p className="text-[11px] text-slate-500 mb-2">
+                    Nama guru ini akan tampil sebagai Wali Kelas di Informasi Akademik siswa pada jurusan yang dipilih.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableKelas.map((kls) => {
+                      const currentIds = editingTeacher.wali_kelas_ids || [];
+                      const selected = currentIds.includes(kls.id);
+                      const heldByOther =
+                        !selected &&
+                        Boolean(kls.wali_kelas_id) &&
+                        kls.wali_kelas_id !== editingTeacher.id;
+                      return (
+                        <button
+                          key={kls.id}
+                          type="button"
+                          onClick={() => {
+                            const nextIds = selected
+                              ? currentIds.filter((x) => x !== kls.id)
+                              : [...currentIds, kls.id];
+                            setEditingTeacher({
+                              ...editingTeacher,
+                              wali_kelas_ids: nextIds,
+                            });
+                          }}
+                          title={
+                            heldByOther && kls.wali_kelas_nama
+                              ? `Saat ini Wali Kelas: ${kls.wali_kelas_nama} (klik untuk alihkan)`
+                              : `Jadikan Wali Kelas Jurusan ${kls.nama_kelas}`
+                          }
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+                            selected
+                              ? "bg-slate-900 text-white border-slate-900"
+                              : heldByOther
+                              ? "bg-amber-50/70 text-amber-900 border-amber-200 hover:bg-amber-100/70"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          {selected && <Check className="w-3 h-3" />}
+                          <span>{kls.nama_kelas}</span>
+                          {heldByOther && kls.wali_kelas_nama && (
+                            <span className="text-[10px] font-normal text-amber-700">
+                              ({kls.wali_kelas_nama.split(" ")[0]})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>

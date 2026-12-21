@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getDbPool } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { getExamPackage } from "@/lib/exam-questions-store";
 import { getStudentJoinedClasses } from "@/lib/student-enrollments";
@@ -45,7 +46,26 @@ export default async function DaftarUjianPage() {
 
   const rawKelas = (profil as any)?.anggota_kelas?.[0]?.kelas;
   const userGrade = 10;
-  const namaKelas = rawKelas?.nama_kelas || "-";
+  let namaKelas = rawKelas?.nama_kelas || "";
+  let waliKelasNama: string | null = null;
+
+  try {
+    const pool = getDbPool();
+    const { rows: kelasRows } = await pool.query(
+      `SELECT k.nama_kelas, wali.nama_lengkap AS wali_kelas_nama
+       FROM public.anggota_kelas ak
+       JOIN public.kelas k ON k.id = ak.kelas_id
+       LEFT JOIN public.profil wali ON wali.id = k.wali_kelas_id
+       WHERE ak.siswa_id = $1::uuid
+       ORDER BY ak.dibuat_pada DESC
+       LIMIT 1`,
+      [user.id]
+    );
+    if (kelasRows[0]) {
+      if (kelasRows[0].nama_kelas) namaKelas = String(kelasRows[0].nama_kelas);
+      if (kelasRows[0].wali_kelas_nama) waliKelasNama = String(kelasRows[0].wali_kelas_nama);
+    }
+  } catch {}
 
   // 2. Ambil data sekolah
   let sekolahData = null;
@@ -355,9 +375,10 @@ export default async function DaftarUjianPage() {
         checkInStatus,
         tingkat_kelas: userGrade,
         nama_kelas: namaKelas,
+        wali_kelas_nama: waliKelasNama,
         nisn: profil?.nisn || "0089247182",
         nis: profil?.nis || "260481",
-        jurusan: profil?.jurusan || "Teknik Komputer & Jaringan",
+        jurusan: namaKelas || profil?.jurusan || "",
         tahun_ajaran: profil?.tahun_ajaran || "2026/2027",
         foto_url: profil?.foto_url || null,
       }}

@@ -83,10 +83,10 @@ export default function StudentDashboardClient({
         : DEFAULT_STUDENT_PHOTO;
     return getStoredStudentProfile({
       nama_lengkap: userProfile?.nama_lengkap || "Siswa Thinksy",
-      nama_kelas: userProfile?.nama_kelas || "Kelas 8",
+      nama_kelas: userProfile?.nama_kelas || "",
       nis: userProfile?.nis || "260481",
       nisn: userProfile?.nisn || "0089247182",
-      jurusan: userProfile?.jurusan || "Fase D (Kurikulum Merdeka)",
+      jurusan: userProfile?.nama_kelas || userProfile?.jurusan || "",
       tahun_ajaran: userProfile?.tahun_ajaran || "2026/2027",
       foto_url: userProfile?.foto_url || defaultPhoto,
       tempat_tgl_lahir: userProfile?.tempat_tgl_lahir || "Gunungkidul, 12 Agustus 2010",
@@ -2498,10 +2498,14 @@ export default function StudentDashboardClient({
           studentName={studentName}
           studentEmail={studentEmail}
           studentClass={
-            effectiveProfileState.nama_kelas || userProfile?.nama_kelas || "-"
+            userProfile?.nama_kelas ||
+            (effectiveProfileState.nama_kelas !== "Kelas 8"
+              ? effectiveProfileState.nama_kelas
+              : "") ||
+            ""
           }
           schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
-          waliKelas={effectiveEnrolledClasses?.[0]?.nama_guru || "-"}
+          waliKelas={userProfile?.wali_kelas_nama || "Belum diatur"}
           studentPhoto={studentPhoto}
           learningProgressPercent={learningProgressPercent}
           allChapters={chapters}
@@ -2557,8 +2561,8 @@ export default function StudentDashboardClient({
         studentName={studentName}
         studentPhoto={studentPhoto}
         studentEmail={studentEmail}
-        studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"}
-        waliKelas={classesData?.[0]?.nama_guru || "Ibu Siti Rahmawati, M.Pd."}
+        studentClass={userProfile?.nama_kelas || (profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "") || ""}
+        waliKelas={userProfile?.wali_kelas_nama || ""}
         isCheckedIn={isCheckedIn}
         checkInStatus={checkInStatus}
         checkInTime={checkInTime}
@@ -2585,7 +2589,7 @@ export default function StudentDashboardClient({
           onOpenProfile={() => setClassroomView("profil")}
           todoCount={todoCount}
           studentName={studentName}
-          studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"}
+          studentClass={userProfile?.nama_kelas || (profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "") || ""}
           schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
           studentPhoto={studentPhoto}
           isActive={true}
@@ -2648,9 +2652,9 @@ export default function StudentDashboardClient({
             <ClassroomProfileView
               studentName={studentName}
               studentEmail={studentEmail}
-              studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "-"}
+              studentClass={userProfile?.nama_kelas || (profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "") || ""}
               schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
-              waliKelas={enrolledClasses?.[0]?.nama_guru || "-"}
+              waliKelas={userProfile?.wali_kelas_nama || "Belum diatur"}
               studentPhoto={studentPhoto}
               learningProgressPercent={learningProgressPercent}
               allChapters={chapters}
@@ -2737,10 +2741,10 @@ export default function StudentDashboardClient({
         onClose={() => setIsProfileModalOpen(false)}
         studentName={studentName}
         studentEmail={studentEmail}
-        namaKelas={profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"}
+        namaKelas={userProfile?.nama_kelas || (profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "") || ""}
         fotoUrl={studentPhoto}
         sekolahData={sekolahData}
-        waliKelas={classesData?.[0]?.nama_guru || "Ibu Siti Rahmawati, M.Pd."}
+        waliKelas={userProfile?.wali_kelas_nama || ""}
       />
 
       {/* SEMENTARA DINONAKTIFKAN: PENGATURAN SISWA DIHILANGKAN BESERTA ISINYA */}

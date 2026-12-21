@@ -63,7 +63,10 @@ export async function GET() {
          ORDER BY p.nama_lengkap ASC`
       ),
       pool.query(
-        `SELECT id, nama_kelas, wali_kelas_id FROM public.kelas ORDER BY nama_kelas ASC`
+        `SELECT k.id, k.nama_kelas, k.wali_kelas_id, w.nama_lengkap AS wali_kelas_nama
+         FROM public.kelas k
+         LEFT JOIN public.profil w ON w.id = k.wali_kelas_id
+         ORDER BY array_position(ARRAY['TKR','TSM','DPIB','RPL','ANIMASI','PBS'], upper(trim(k.nama_kelas))), k.nama_kelas ASC`
       ),
       pool.query(
         `SELECT guru_id, COALESCE(NULLIF(TRIM(nama_tampilan), ''), nama_mapel) AS mapel_label
@@ -85,6 +88,7 @@ export async function GET() {
       id: String(k.id),
       nama_kelas: String(k.nama_kelas),
       wali_kelas_id: k.wali_kelas_id ? String(k.wali_kelas_id) : null,
+      wali_kelas_nama: k.wali_kelas_nama ? String(k.wali_kelas_nama) : null,
     }));
 
     const formattedTeachers = teachers.map((t: any) => {
@@ -93,9 +97,9 @@ export async function GET() {
         (assignmentsMap[tId] || []).map((v) => String(v).trim().toLowerCase())
       );
 
-      const waliKelasList = kelasList
-        .filter((k) => k.wali_kelas_id === tId)
-        .map((k) => k.nama_kelas);
+      const waliKelasRows = kelasList.filter((k) => k.wali_kelas_id === tId);
+      const waliKelasList = waliKelasRows.map((k) => k.nama_kelas);
+      const waliKelasIds = waliKelasRows.map((k) => k.id);
 
       const assignedKelas = kelasList
         .filter((k) => {
@@ -120,6 +124,7 @@ export async function GET() {
         foto_url: t.foto_url ? String(t.foto_url) : null,
         sekolah_nama: t.sekolah_nama ? String(t.sekolah_nama) : "SMK Muhammadiyah 1",
         wali_kelas: waliKelasList,
+        wali_kelas_ids: waliKelasIds,
         assigned_kelas: assignedKelas,
         mapel_list: mapelsByGuru.get(tId) || [],
         completeness,
@@ -133,6 +138,8 @@ export async function GET() {
       availableKelas: kelasList.map((k) => ({
         id: k.id,
         nama_kelas: k.nama_kelas,
+        wali_kelas_id: k.wali_kelas_id,
+        wali_kelas_nama: k.wali_kelas_nama,
       })),
     });
   } catch (err: any) {
@@ -155,6 +162,7 @@ export async function PATCH(req: Request) {
       jenis_kelamin,
       tempat_lahir,
       tanggal_lahir,
+      wali_kelas_ids,
     } = body;
 
     if (!id) {
@@ -192,9 +200,35 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Akun guru tidak ditemukan." }, { status: 404 });
     }
 
+    if (Array.isArray(wali_kelas_ids)) {
+      const validIds = wali_kelas_ids
+        .map((v: unknown) => String(v || "").trim())
+        .filter((v: string) => /^[0-9a-f-]{36}$/i.test(v));
+
+      if (validIds.length === 0) {
+        await pool.query(
+          `UPDATE public.kelas SET wali_kelas_id = NULL WHERE wali_kelas_id = $1::uuid`,
+          [id]
+        );
+      } else {
+        await pool.query(
+          `UPDATE public.kelas
+           SET wali_kelas_id = NULL
+           WHERE wali_kelas_id = $1::uuid AND NOT (id = ANY($2::uuid[]))`,
+          [id, validIds]
+        );
+        await pool.query(
+          `UPDATE public.kelas
+           SET wali_kelas_id = $1::uuid
+           WHERE id = ANY($2::uuid[])`,
+          [id, validIds]
+        );
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: `Data kelengkapan ${rows[0].nama_lengkap} berhasil diperbarui.`,
+      message: `Data kelengkapan & wali kelas ${rows[0].nama_lengkap} berhasil diperbarui.`,
     });
   } catch (err: any) {
     console.error("[ADMIN GURU PATCH ERROR]", err);

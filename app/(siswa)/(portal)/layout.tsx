@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getDbPool } from "@/lib/db";
 import { getDashboardPathForRole, isStaffRole } from "@/lib/auth/server-guard";
 import { getStudentJoinedClassesFromDb } from "@/lib/guru-mapel-db";
 import {
@@ -152,29 +153,60 @@ export default async function SiswaPortalPersistentLayout({
     checkInStatus = presensiToday.status || "Hadir (Tepat Waktu)";
   }
 
-  // Rombel Kelas siswa
-  let userTingkatKelas = 8;
+  // Ambil jurusan siswa & wali kelas yang diatur oleh Admin dari tabel anggota_kelas -> kelas -> profil
+  let userTingkatKelas = 10;
   let userKelasId: string | null = null;
-  let userNamaKelas = "Kelas 8";
+  let userNamaKelas = "";
+  let waliKelasNama: string | null = null;
 
-  const { data: memberKelas } = await adminSupabase
-    .from("anggota_kelas")
-    .select("kelas ( id, nama_kelas )")
-    .eq("siswa_id", user.id)
-    .maybeSingle();
-
-  if (memberKelas?.kelas) {
-    const kObj = Array.isArray(memberKelas.kelas)
-      ? memberKelas.kelas[0]
-      : memberKelas.kelas;
-    userKelasId = (kObj as any)?.id || null;
-    const namaK = (kObj as any)?.nama_kelas || "";
-    if (namaK) {
-      userNamaKelas = namaK;
-      if (/\b7\b|VII|Kelas\s*7/i.test(namaK)) userTingkatKelas = 7;
-      else if (/\b8\b|VIII|Kelas\s*8/i.test(namaK)) userTingkatKelas = 8;
-      else if (/\b9\b|IX|Kelas\s*9/i.test(namaK)) userTingkatKelas = 9;
+  try {
+    const pool = getDbPool();
+    const { rows: kelasRows } = await pool.query(
+      `SELECT k.id AS kelas_id, k.nama_kelas, wali.nama_lengkap AS wali_kelas_nama
+       FROM public.anggota_kelas ak
+       JOIN public.kelas k ON k.id = ak.kelas_id
+       LEFT JOIN public.profil wali ON wali.id = k.wali_kelas_id
+       WHERE ak.siswa_id = $1::uuid
+       ORDER BY ak.dibuat_pada DESC
+       LIMIT 1`,
+      [user.id]
+    );
+    if (kelasRows[0]) {
+      userKelasId = kelasRows[0].kelas_id ? String(kelasRows[0].kelas_id) : null;
+      userNamaKelas = kelasRows[0].nama_kelas ? String(kelasRows[0].nama_kelas) : "";
+      waliKelasNama = kelasRows[0].wali_kelas_nama ? String(kelasRows[0].wali_kelas_nama) : null;
     }
+  } catch {
+    const { data: memberKelas } = await adminSupabase
+      .from("anggota_kelas")
+      .select("kelas ( id, nama_kelas, wali_kelas_id )")
+      .eq("siswa_id", user.id)
+      .maybeSingle();
+
+    if (memberKelas?.kelas) {
+      const kObj = Array.isArray(memberKelas.kelas)
+        ? memberKelas.kelas[0]
+        : memberKelas.kelas;
+      userKelasId = (kObj as any)?.id || null;
+      userNamaKelas = (kObj as any)?.nama_kelas || "";
+      const waliId = (kObj as any)?.wali_kelas_id;
+      if (waliId) {
+        const { data: waliProfil } = await adminSupabase
+          .from("profil")
+          .select("nama_lengkap")
+          .eq("id", waliId)
+          .maybeSingle();
+        if (waliProfil?.nama_lengkap) {
+          waliKelasNama = String(waliProfil.nama_lengkap);
+        }
+      }
+    }
+  }
+
+  if (userNamaKelas) {
+    if (/\b7\b|VII|Kelas\s*7/i.test(userNamaKelas)) userTingkatKelas = 7;
+    else if (/\b8\b|VIII|Kelas\s*8/i.test(userNamaKelas)) userTingkatKelas = 8;
+    else if (/\b9\b|IX|Kelas\s*9/i.test(userNamaKelas)) userTingkatKelas = 9;
   }
 
   const userJenisKelamin =
@@ -211,9 +243,10 @@ export default async function SiswaPortalPersistentLayout({
     tingkat_kelas: userTingkatKelas,
     kelas_id: userKelasId,
     nama_kelas: userNamaKelas,
+    wali_kelas_nama: waliKelasNama,
     nisn: profil?.nisn || (user.user_metadata?.nisn as string) || "0089247182",
     nis: profil?.nis || (user.user_metadata?.nis as string) || "260481",
-    jurusan: profil?.jurusan || "Fase D (Kurikulum Merdeka)",
+    jurusan: userNamaKelas || profil?.jurusan || "",
     tahun_ajaran: profil?.tahun_ajaran || "2026/2027",
     foto_url:
       profil?.foto_url ||

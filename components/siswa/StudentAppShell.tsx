@@ -54,6 +54,7 @@ export interface StudentShellUserProfile {
   tingkat_kelas?: number;
   nama_kelas?: string;
   kelas_id?: string | null;
+  wali_kelas_nama?: string | null;
   nisn?: string | null;
   nis?: string | null;
   jurusan?: string | null;
@@ -217,10 +218,10 @@ export default function StudentAppShell({
         : DEFAULT_STUDENT_PHOTO;
     return getStoredStudentProfile({
       nama_lengkap: userProfile?.nama_lengkap || "Siswa Thinksy",
-      nama_kelas: userProfile?.nama_kelas || "Kelas 8",
+      nama_kelas: userProfile?.nama_kelas || "",
       nis: userProfile?.nis || "260481",
       nisn: userProfile?.nisn || "0089247182",
-      jurusan: userProfile?.jurusan || "Fase D (Kurikulum Merdeka)",
+      jurusan: userProfile?.nama_kelas || userProfile?.jurusan || "",
       tahun_ajaran: userProfile?.tahun_ajaran || "2026/2027",
       foto_url: userProfile?.foto_url || defaultPhoto,
       tempat_tgl_lahir:
@@ -1436,11 +1437,13 @@ export default function StudentAppShell({
           studentPhoto={studentPhoto}
           studentEmail={studentEmail}
           studentClass={
-            profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"
+            userProfile?.nama_kelas ||
+            (profileState.nama_kelas !== "Kelas 8"
+              ? profileState.nama_kelas
+              : "") ||
+            ""
           }
-          waliKelas={
-            enrolledClasses?.[0]?.nama_guru || "Ibu Siti Rahmawati, M.Pd."
-          }
+          waliKelas={userProfile?.wali_kelas_nama || ""}
           isCheckedIn={isCheckedIn}
           checkInStatus={checkInStatus}
           checkInTime={checkInTime}
@@ -1469,7 +1472,11 @@ export default function StudentAppShell({
             todoCount={todoCount}
             studentName={studentName}
             studentClass={
-              profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"
+              userProfile?.nama_kelas ||
+              (profileState.nama_kelas !== "Kelas 8"
+                ? profileState.nama_kelas
+                : "") ||
+              ""
             }
             schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
             studentPhoto={studentPhoto}
@@ -1555,13 +1562,15 @@ export default function StudentAppShell({
           studentName={studentName}
           studentEmail={studentEmail}
           namaKelas={
-            profileState.nama_kelas || userProfile?.nama_kelas || "Kelas 8"
+            userProfile?.nama_kelas ||
+            (profileState.nama_kelas !== "Kelas 8"
+              ? profileState.nama_kelas
+              : "") ||
+            ""
           }
           fotoUrl={studentPhoto}
           sekolahData={sekolahData}
-          waliKelas={
-            enrolledClasses?.[0]?.nama_guru || "Ibu Siti Rahmawati, M.Pd."
-          }
+          waliKelas={userProfile?.wali_kelas_nama || ""}
         />
 
         <HelpCenterModal

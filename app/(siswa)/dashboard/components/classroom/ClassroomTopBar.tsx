@@ -426,7 +426,7 @@ export default function ClassroomTopBar({
               {/* Garis Pemisah */}
               <div className="my-4 border-t border-slate-100" />
 
-              {/* Informasi Akademik: Kelas & Wali Kelas saja */}
+              {/* Informasi Akademik: Jurusan & Wali Kelas (terhubung dengan pengaturan Admin) */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-slate-800">
                   Informasi Akademik
@@ -434,11 +434,21 @@ export default function ClassroomTopBar({
                 <div className="space-y-1.5 pt-0.5">
                   <div className="flex items-center gap-2.5 text-xs text-slate-700">
                     <GraduationCap className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>{studentClass || "Kelas 8"}</span>
+                    <span>
+                      Jurusan:{" "}
+                      <strong className="font-semibold text-slate-900">
+                        {studentClass && studentClass !== "-" ? studentClass : "Belum diatur"}
+                      </strong>
+                    </span>
                   </div>
                   <div className="flex items-center gap-2.5 text-xs text-slate-700">
                     <User className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>Wali Kelas: {waliKelas || "Ibu Siti Rahmawati, M.Pd."}</span>
+                    <span>
+                      Wali Kelas:{" "}
+                      <strong className="font-semibold text-slate-900">
+                        {waliKelas && waliKelas !== "-" ? waliKelas : "Belum diatur"}
+                      </strong>
+                    </span>
                   </div>
                 </div>
               </div>

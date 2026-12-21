@@ -99,7 +99,9 @@ export default function ClassroomProfileView({
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
           .join(" ");
 
-  const displayClass = profileState.nama_kelas || studentClass;
+  const displayClass =
+    (studentClass && studentClass !== "-" ? studentClass : "") ||
+    (profileState.nama_kelas && profileState.nama_kelas !== "Kelas 8" ? profileState.nama_kelas : "Belum diatur");
   const displayNisn = profileState.nisn || "0089247182";
   const displayTempatLahir = profileState.tempat_tgl_lahir
     ? profileState.tempat_tgl_lahir.split(",")[0]?.trim()
@@ -806,7 +808,7 @@ export default function ClassroomProfileView({
                 </h4>
                 {displayChapters.length > 0 && (
                   <span className="text-[11px] text-slate-400 font-medium">
-                    Kelas {studentClass}
+                    Jurusan {displayClass}
                   </span>
                 )}
               </div>
