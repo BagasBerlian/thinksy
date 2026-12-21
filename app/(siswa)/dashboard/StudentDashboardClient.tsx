@@ -1608,7 +1608,7 @@ export default function StudentDashboardClient({
       nama_guru: newClass.nama_guru || newClass.teacherName || "Guru Pengampu",
       foto_guru: newClass.foto_guru || "/images/foto-guru.jpg",
       mata_pelajaran: effectiveMapel,
-      ruang: newClass.ruang || newClass.room || (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A"),
+      ruang: newClass.ruang || newClass.room || (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang RPL"),
       kode_kelas: newClass.kode_kelas || newClass.subjectCode || (isIpa ? "ipa8xpk" : isCoding ? "cdn8cuv" : "mtk8xpk"),
       banner_color: newClass.banner_color || newClass.themeColor || (isIpa ? "#0F9D58" : isCoding ? "#2563EB" : "#1967D2"),
       banner_pattern: newClass.banner_pattern || newClass.bannerIllustration || (isIpa ? "science" : isCoding ? "tech" : "matematika"),
@@ -2027,7 +2027,7 @@ export default function StudentDashboardClient({
           schedule: {
             bab: "Bab 1: Bilangan Bulat & Garis Bilangan",
             jam: "08:00 - 09:30 WIB",
-            room: "Ruang 8A",
+            room: "Ruang RPL",
             teacher: "Ibu Siti Rahmawati, M.Pd.",
           },
         },
@@ -2069,7 +2069,7 @@ export default function StudentDashboardClient({
           schedule: {
             bab: "Bab 2: Teorema Pythagoras & Segitiga",
             jam: "08:00 - 09:30 WIB",
-            room: "Ruang 8A",
+            room: "Ruang RPL",
             teacher: "Ibu Siti Rahmawati, M.Pd.",
           },
         },
@@ -2105,7 +2105,7 @@ export default function StudentDashboardClient({
           schedule: {
             bab: "Bab 2: Tripel Pythagoras & Aplikasinya",
             jam: "08:00 - 09:30 WIB",
-            room: "Ruang 8A",
+            room: "Ruang RPL",
             teacher: "Ibu Siti Rahmawati, M.Pd.",
           },
         },
@@ -2126,7 +2126,7 @@ export default function StudentDashboardClient({
           schedule: {
             bab: "Bab 2: Latihan Penalaran Soal HOTS",
             jam: "10:00 - 11:30 WIB",
-            room: "Ruang 8A",
+            room: "Ruang RPL",
             teacher: "Ibu Siti Rahmawati, M.Pd.",
           },
         },
@@ -2147,7 +2147,7 @@ export default function StudentDashboardClient({
           schedule: {
             bab: "Bab 3: Persamaan Linear Satu Variabel",
             jam: "08:00 - 09:30 WIB",
-            room: "Ruang 8A",
+            room: "Ruang RPL",
             teacher: "Pak Joko Susilo, S.Pd.",
           },
         },

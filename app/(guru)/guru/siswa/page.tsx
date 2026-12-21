@@ -685,16 +685,16 @@ export default function GuruKelolaSiswaPage() {
             <select
               value={selectedKelasFilter}
               onChange={(e) => setSelectedKelasFilter(e.target.value)}
-              aria-label="Filter Kelas Siswa"
+              aria-label="Filter Jurusan Siswa"
               className="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
             >
-              <option value="semua">Semua Kelas</option>
+              <option value="semua">Semua Jurusan</option>
               {availableKelas.map((kls) => (
                 <option key={kls} value={kls}>
-                  Kelas {kls}
+                  Jurusan {kls}
                 </option>
               ))}
-              <option value="__belum__">Belum Masuk Kelas</option>
+              <option value="__belum__">Belum Pilih Jurusan</option>
             </select>
 
             <div className="relative w-full sm:w-64">

@@ -139,7 +139,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "ID kelas wajib diisi." }, { status: 400 });
     }
 
-    if (id.startsWith("cls-") || id === "8a" || id === "8b" || id === "8c") {
+    if (id.startsWith("cls-")) {
       // Mock class ID updated on client side
       return NextResponse.json({
         success: true,
@@ -193,7 +193,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "ID kelas wajib disertakan." }, { status: 400 });
     }
 
-    if (!kelasId.startsWith("cls-") && kelasId !== "8a" && kelasId !== "8b" && kelasId !== "8c") {
+    if (!kelasId.startsWith("cls-")) {
       await supabase.from("kelas").delete().eq("id", kelasId);
     }
 

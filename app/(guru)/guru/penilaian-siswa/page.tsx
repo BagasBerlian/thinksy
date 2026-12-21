@@ -257,7 +257,7 @@ function PenilaianSiswaInner() {
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-blue-600" />
               <h2 className="text-sm font-black text-[#0F172A]">
-                Langkah 1: Pilih Kelas Siswa ({classes.length} Kelas Aktif)
+                Langkah 1: Pilih Jurusan Siswa ({classes.length} Jurusan Aktif)
               </h2>
             </div>
             <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
@@ -276,7 +276,7 @@ function PenilaianSiswaInner() {
               }`}
             >
               <Users className="w-4 h-4" />
-              <span>Semua Kelas ({students.length} Siswa)</span>
+              <span>Semua Jurusan ({students.length} Siswa)</span>
             </button>
 
             {/* Grid Button Pilihan Kelas */}

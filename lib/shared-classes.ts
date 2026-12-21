@@ -190,8 +190,8 @@ export const DEFAULT_CLASSES: SharedClassRecord[] = [
     mapel: "Matematika",
     mata_pelajaran: "Matematika",
     section: "Fase D • Kurikulum Merdeka",
-    room: "Ruang 8-A",
-    ruang: "Ruang 8-A",
+    room: "Ruang RPL",
+    ruang: "Ruang RPL",
     subjectCode: "mtk8xpk",
     kode_kelas: "mtk8xpk",
     themeColor: "#1967D2",
@@ -593,11 +593,11 @@ export function findSharedClassByToken(token: string): SharedClassRecord | null 
 
   // 4. Prefix mapel lainnya (bin, ing, inf, cdn, ips)
   const mapelPrefixMap: Record<string, { name: string; mapel: string; room: string; color: string; illu: string }> = {
-    bin: { name: "Bahasa Indonesia (Kelas 8)", mapel: "Bahasa Indonesia", room: "Ruang 8-B", color: "#7C3AED", illu: "literature" },
+    bin: { name: "Bahasa Indonesia", mapel: "Bahasa Indonesia", room: "Ruang TKR", color: "#7C3AED", illu: "literature" },
     ing: { name: "Bahasa Inggris (Kelas 8)", mapel: "Bahasa Inggris", room: "Lab Bahasa", color: "#E11D48", illu: "english" },
     inf: { name: "Informatika / TIK (Kelas 8)", mapel: "Informatika", room: "Lab Komputer", color: "#0284C7", illu: "tech" },
     cdn: { name: "Coding", mapel: "Coding", room: "Lab Komputer", color: "#2563EB", illu: "tech" },
-    ips: { name: "IPS (Ilmu Pengetahuan Sosial)", mapel: "IPS", room: "Ruang 8-C", color: "#D97706", illu: "social" },
+    ips: { name: "IPS (Ilmu Pengetahuan Sosial)", mapel: "IPS", room: "Ruang PBS", color: "#D97706", illu: "social" },
   };
 
   for (const [prefix, meta] of Object.entries(mapelPrefixMap)) {

@@ -1121,24 +1121,24 @@ export default function SettingsModal({
                   />
                 </div>
 
-                {/* Kelas */}
+                {/* Jurusan */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Kelas / Rombel <span className="text-rose-500">*</span>
+                    Jurusan <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     disabled={isProfileLockedByGuru}
                     value={formData.nama_kelas}
                     onChange={(e) => setFormData({ ...formData, nama_kelas: e.target.value })}
-                    placeholder="Contoh: Kelas 8, Kelas 9, Kelas 10 TKJ"
+                    placeholder="Contoh: TKR, TSM, DPIB, RPL, ANIMASI, PBS"
                     className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                       isProfileLockedByGuru ? "opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-900" : ""
                     }`}
                   />
                   {!isProfileLockedByGuru && (
-                    <div className="flex gap-1.5 pt-1">
-                      {["Kelas 8", "Kelas 7", "Kelas 9", "Kelas 10 TKJ"].map((k) => (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {["TKR", "TSM", "DPIB", "RPL", "ANIMASI", "PBS"].map((k) => (
                         <button
                           key={k}
                           type="button"

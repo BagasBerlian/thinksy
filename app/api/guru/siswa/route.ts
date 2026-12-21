@@ -42,7 +42,7 @@ export async function GET() {
     const effectiveStudents = rawStudents;
     const studentIds = effectiveStudents.map((s) => s.id);
 
-    // 1b. Fetch kelas & keanggotaan kelas nyata siswa (8A, 8B, 8C, dst.)
+    // 1b. Fetch jurusan & keanggotaan jurusan nyata siswa (TKR, TSM, DPIB, RPL, ANIMASI, PBS)
     let availableKelas: string[] = [];
     const studentKelasMap = new Map<string, string[]>();
     try {
@@ -77,7 +77,15 @@ export async function GET() {
         });
       }
 
-      availableKelas = Array.from(kelasSet).sort((a, b) => a.localeCompare(b, "id"));
+      const JURUSAN_ORDER = ["TKR", "TSM", "DPIB", "RPL", "ANIMASI", "PBS"];
+      availableKelas = Array.from(kelasSet).sort((a, b) => {
+        const ia = JURUSAN_ORDER.indexOf(a.trim().toUpperCase());
+        const ib = JURUSAN_ORDER.indexOf(b.trim().toUpperCase());
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.localeCompare(b, "id");
+      });
     } catch (err) {
       console.warn("Notice: Fetch kelas/anggota_kelas:", err);
     }

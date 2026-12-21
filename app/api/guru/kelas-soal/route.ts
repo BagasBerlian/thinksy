@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
     // 1. Fetch class details if kelasId is provided
     let kelasDetail: any = null;
-    if (kelasId && !kelasId.startsWith("cls-") && kelasId !== "8a" && kelasId !== "8b" && kelasId !== "8c") {
+    if (kelasId && !kelasId.startsWith("cls-")) {
       const { data } = await adminDb
         .from("kelas")
         .select("id, nama_kelas, sekolah_id")

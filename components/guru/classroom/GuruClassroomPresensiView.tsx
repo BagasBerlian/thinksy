@@ -311,11 +311,11 @@ export default function GuruClassroomPresensiView({
                 className="appearance-none pl-4 pr-10 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-blue-500 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer disabled:opacity-50"
               >
                 {classes.length === 0 ? (
-                  <option value="">Tidak ada kelas yang diampu</option>
+                  <option value="">Tidak ada jurusan yang diampu</option>
                 ) : (
                   classes.map((kls) => (
                     <option key={kls.id} value={kls.id}>
-                      Kelas {kls.nama_kelas}
+                      Jurusan {kls.nama_kelas}
                     </option>
                   ))
                 )}
@@ -326,7 +326,7 @@ export default function GuruClassroomPresensiView({
             {selectedKelasObj && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-slate-500">
-                  {students.length} siswa terdaftar di Kelas {selectedKelasObj.nama_kelas}
+                  {students.length} siswa terdaftar di Jurusan {selectedKelasObj.nama_kelas}
                 </span>
                 {selectedKelasObj.accessReason === "wali_kelas" && (
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
