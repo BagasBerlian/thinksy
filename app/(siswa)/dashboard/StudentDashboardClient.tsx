@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
+import { useStudentShell } from "@/components/siswa/StudentAppShell";
 import {
   StudentDashboardProps,
   CalendarWeekItem,
@@ -67,6 +68,7 @@ export default function StudentDashboardClient({
   classesData = [],
 }: StudentDashboardProps) {
   // Navigation Tabs State & Google Classroom View Mode
+  const shell = useStudentShell();
   const router = useRouter();
   const [classroomView, setClassroomView] = useState<ClassroomViewMode>("home");
   const [selectedSubjectClass, setSelectedSubjectClass] = useState<string>("Matematika");
@@ -171,6 +173,7 @@ export default function StudentDashboardClient({
 
   // Sync joined classes per-user dari server & dengarkan event kelas baru / kelas dihapus
   useEffect(() => {
+    if (shell) return;
     // 1. Bersihkan key lama yang tidak scoped per-user agar tidak bocor antar akun di browser yang sama
     try {
       localStorage.removeItem("thinksy_permanent_classes");
@@ -576,6 +579,71 @@ export default function StudentDashboardClient({
 
   // Realtime Sync Listener for Student
   useRealtimeDashboard((event) => {
+    if (shell) {
+      if (event.type === "ESSAY_GRADED") {
+        setLearningPoints((prev) => prev + 20);
+      } else if (event.type === "ACADEMIC_CALENDAR_UPDATED") {
+        const payload = event.payload || {};
+        const actor = payload.teacherName || "Guru Pengampu";
+        const notifMsg =
+          payload.message ||
+          `${actor} memperbarui jadwal: "${payload.judul || "Jadwal"}" pada ${payload.tanggalFormatted || payload.tanggal || "Tanggal baru"}.`;
+        shell.showToast({
+          show: true,
+          title: "Jadwal Akademik Diperbarui 📅",
+          message: notifMsg,
+          time: "Baru saja",
+          type: "info",
+        });
+        if (payload.agenda) {
+          setAgendasState((prev) => {
+            const item = payload.agenda;
+            const exists = prev.some((a) => a.id === item.id);
+            const mappedItem: AgendaAkademikItem = {
+              id: item.id,
+              judul: item.judul,
+              deskripsi: item.deskripsi,
+              kategori: (item.kategori === "kbm" ? "agenda" : item.kategori) as any,
+              tanggal: item.tanggal,
+              jam_mulai: item.jam?.split("-")[0]?.trim() || "07:30:00",
+              jam_selesai: item.jam?.split("-")[1]?.trim() || "09:00:00",
+              lokasi: item.lokasi,
+            };
+            if (exists) {
+              return prev.map((a) => (a.id === item.id ? mappedItem : a));
+            }
+            return [mappedItem, ...prev];
+          });
+        }
+      } else if (event.type === "ANNOUNCEMENT_POSTED") {
+        const payload = event.payload || {};
+        const author = payload.authorName || "Guru";
+        const preview = (payload.text || "")
+          .replace(/\*\*(.*?)\*\*/g, "$1")
+          .replace(/\*(.*?)\*/g, "$1")
+          .replace(/<u>(.*?)<\/u>/gi, "$1")
+          .substring(0, 100);
+        shell.showToast({
+          show: true,
+          title: `📢 Pengumuman Baru dari ${author}`,
+          message: preview
+            ? `"${preview}${preview.length >= 100 ? "..." : ""}"`
+            : "Guru telah membagikan pengumuman di Stream kelas.",
+          time: "Baru saja",
+          type: "info",
+        });
+      } else if (event.type === "UPCOMING_TASK_UPDATED") {
+        const payload = event.payload || {};
+        shell.showToast({
+          show: true,
+          title: "Tugas Mendatang Baru 📌",
+          message: `${payload.title || "Tugas baru"} (Due: ${payload.dueDate || "Segera"})`,
+          time: "Baru saja",
+          type: "info",
+        });
+      }
+      return;
+    }
     if (event.type === "ATTENDANCE_VERIFIED" || event.type === "ATTENDANCE_CHECKIN") {
       setIsCheckedIn(true);
       setCheckInStatus(event.payload?.status || "Hadir (Terverifikasi)");
@@ -1103,12 +1171,15 @@ export default function StudentDashboardClient({
   );
   const [leaderboardList, setLeaderboardList] = useState<LeaderboardStudent[]>([]);
   const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
+  const effectiveEnrolledClasses = shell ? shell.enrolledClasses : enrolledClasses;
+  const effectiveProfileState = shell ? shell.profileState : profileState;
+
   // Exams & Last Activity hanya tampil untuk kelas yang benar-benar diikuti siswa
   const visibleExams = useMemo(() => {
-    if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
+    if (!Array.isArray(effectiveEnrolledClasses) || effectiveEnrolledClasses.length === 0) {
       return [];
     }
-    const enrolledSubjects = enrolledClasses
+    const enrolledSubjects = effectiveEnrolledClasses
       .map((c: any) =>
         String(c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "")
           .toLowerCase()
@@ -1123,14 +1194,14 @@ export default function StudentDashboardClient({
         (s) => s.includes(exMapel) || exMapel.includes(s)
       );
     });
-  }, [examsData, enrolledClasses]);
+  }, [examsData, effectiveEnrolledClasses]);
 
   const effectiveLastActivity = useMemo(() => {
-    if (!Array.isArray(enrolledClasses) || enrolledClasses.length === 0) {
+    if (!Array.isArray(effectiveEnrolledClasses) || effectiveEnrolledClasses.length === 0) {
       return null;
     }
     if (!lastActivity) return null;
-    const enrolledSubjects = enrolledClasses
+    const enrolledSubjects = effectiveEnrolledClasses
       .map((c: any) =>
         String(c.mata_pelajaran || c.mapel || c.nama_kelas || c.name || "")
           .toLowerCase()
@@ -1145,7 +1216,7 @@ export default function StudentDashboardClient({
       return null;
     }
     return lastActivity;
-  }, [enrolledClasses, lastActivity]);
+  }, [effectiveEnrolledClasses, lastActivity]);
 
   // Pending tasks count for To-do navigation badge (Exams and Last unfinished activity)
   const activeExamsCount = visibleExams.filter(
@@ -1153,14 +1224,20 @@ export default function StudentDashboardClient({
   ).length;
   const todoCount = activeExamsCount + (effectiveLastActivity ? 1 : 0);
 
+  useEffect(() => {
+    if (shell) {
+      shell.setTodoCount(todoCount);
+    }
+  }, [shell, todoCount]);
+
   const studentName =
     userProfile?.nama_lengkap &&
     userProfile.nama_lengkap.trim() !== "" &&
     userProfile.nama_lengkap !== "Siswa Thinksy"
       ? userProfile.nama_lengkap
-      : profileState.nama_lengkap || "Siswa Thinksy";
+      : effectiveProfileState.nama_lengkap || "Siswa Thinksy";
   const studentEmail = userProfile?.email || "siswa@sekolah.sch.id";
-  const studentPhoto = profileState.foto_url || userProfile?.foto_url || DEFAULT_STUDENT_PHOTO;
+  const studentPhoto = effectiveProfileState.foto_url || userProfile?.foto_url || DEFAULT_STUDENT_PHOTO;
 
   // Effective Time Calculator (incorporating Dev Mock Time)
   const getEffectiveCurrentTime = () => {
@@ -1205,6 +1282,10 @@ export default function StudentDashboardClient({
 
   // Mount effects: load persisted theme & remote data
   useEffect(() => {
+    if (shell) {
+      fetchGlobalChat();
+      return;
+    }
     try {
       const storedProfile = getStoredStudentProfile({
         nama_lengkap: userProfile?.nama_lengkap,
@@ -2359,6 +2440,110 @@ export default function StudentDashboardClient({
       ],
     },
   ];
+
+  if (shell) {
+    const activeView = shell.classroomView;
+    const activeSubject = shell.selectedSubjectClass;
+    const activeClassId = shell.selectedClassId;
+
+    if (activeView === "todo") {
+      return (
+        <ClassroomTodoView
+          examsData={visibleExams}
+          lastActivity={effectiveLastActivity}
+          enrolledClasses={effectiveEnrolledClasses}
+          onOpenJoinClass={shell.openJoinClassModal}
+          onBackToHome={() => shell.handleSelectClassroomView("home")}
+        />
+      );
+    }
+
+    if (activeView === "calendar") {
+      return (
+        <ClassroomCalendarView
+          calendarWeeks={calendarWeeks}
+          agendasData={agendasState}
+          examsData={visibleExams}
+          chapters={chapters}
+          enrolledClasses={effectiveEnrolledClasses}
+          studentId={(userProfile as any)?.id || userProfile?.email || "student"}
+          studentName={studentName}
+          studentKelasId={userProfile?.kelas_id || null}
+          studentClassName={
+            effectiveProfileState.nama_kelas || userProfile?.nama_kelas || null
+          }
+          onBackToHome={() => shell.handleSelectClassroomView("home")}
+        />
+      );
+    }
+
+    if (activeView === "matematika") {
+      return (
+        <RuangBelajarSubjectChaptersView
+          selectedSubject={activeSubject}
+          selectedClassId={activeClassId}
+          chapters={chapters}
+          userProfile={userProfile}
+          onBackToHome={() => shell.handleSelectClassroomView("home")}
+          onSelectSubject={(subj) =>
+            shell.handleOpenClassSubject(undefined, subj)
+          }
+        />
+      );
+    }
+
+    if (activeView === "profil") {
+      return (
+        <ClassroomProfileView
+          studentName={studentName}
+          studentEmail={studentEmail}
+          studentClass={
+            effectiveProfileState.nama_kelas || userProfile?.nama_kelas || "-"
+          }
+          schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
+          waliKelas={effectiveEnrolledClasses?.[0]?.nama_guru || "-"}
+          studentPhoto={studentPhoto}
+          learningProgressPercent={learningProgressPercent}
+          allChapters={chapters}
+          agendasData={agendasState}
+          enrolledClasses={effectiveEnrolledClasses}
+          onOpenJoinClass={shell.openJoinClassModal}
+          onBackToHome={() => shell.handleSelectClassroomView("home")}
+          onPhotoUpdated={(newPhoto) => {
+            shell.setProfileState((prev) => ({ ...prev, foto_url: newPhoto }));
+          }}
+        />
+      );
+    }
+
+    return (
+      <TabBelajar
+        studentId={userProfile?.id || "student-1"}
+        studentName={studentName}
+        namaKelas={userProfile.nama_kelas || "Kelas 8"}
+        learningProgressPercent={learningProgressPercent}
+        sekolahData={sekolahData}
+        calendarWeeks={calendarWeeks}
+        allChapters={chapters}
+        peerStudents={peerStudents}
+        agendasData={agendasState}
+        examsData={visibleExams}
+        lastActivity={effectiveLastActivity}
+        onNavigateToCourses={() =>
+          shell.handleOpenClassSubject(undefined, "Matematika")
+        }
+        onOpenCalendar={() => shell.handleSelectClassroomView("calendar")}
+        onOpenTodo={() => shell.handleSelectClassroomView("todo")}
+        classesData={effectiveEnrolledClasses}
+        onOpenJoinClass={shell.openJoinClassModal}
+        onOpenClass={(classId?: string, subjectName?: string) => {
+          shell.handleOpenClassSubject(classId, subjectName);
+        }}
+        onLeaveClass={shell.handleLeaveClass}
+        onCancelLeaveRequest={shell.handleCancelLeaveRequest}
+      />
+    );
+  }
 
   return (
     <div

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import ScheduleClient from "./ScheduleClient";
+import ScheduleClient from "@/app/(siswa)/schedule/ScheduleClient";
 
 export default async function SchedulePage() {
   const supabase = await createClient();

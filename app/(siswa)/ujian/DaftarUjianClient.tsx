@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { useRealtimeDashboard } from "@/hooks/useRealtimeDashboard";
 import { useLanguage } from "@/hooks/useLanguage";
+import { useStudentShell } from "@/components/siswa/StudentAppShell";
 import ClassroomTopBar from "../dashboard/components/classroom/ClassroomTopBar";
 import StudentProfileModal from "../dashboard/components/modals/StudentProfileModal";
 import SettingsModal from "../dashboard/components/modals/SettingsModal";
@@ -94,6 +95,7 @@ export default function DaftarUjianClient({
   sekolahData,
   exams = [],
 }: DaftarUjianClientProps) {
+  const shell = useStudentShell();
   const router = useRouter();
   const { t } = useLanguage();
 
@@ -127,8 +129,9 @@ export default function DaftarUjianClient({
   };
 
   useEffect(() => {
+    if (shell) return;
     fetchNotifications();
-  }, [userProfile?.nama_lengkap]);
+  }, [shell, userProfile?.nama_lengkap]);
 
   const handleMarkAllNotificationsAsRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, dibaca: true })));
@@ -579,30 +582,32 @@ export default function DaftarUjianClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 text-slate-900 pb-20">
-      {/* 1. TOPBAR */}
-      <ClassroomTopBar
-        onToggleSidebar={() => router.push("/dashboard")}
-        studentName={userProfile.nama_lengkap}
-        studentPhoto={userProfile.foto_url}
-        studentEmail={userProfile.email}
-        studentClass={userProfile.nama_kelas || "-"}
-        waliKelas="Ibu Siti Rahmawati, M.Pd."
-        isCheckedIn={isCheckedIn}
-        checkInStatus={checkInStatus}
-        checkInTime={checkInTime}
-        isPresensiClosed={isPresensiClosed}
-        onStartAttendance={handleStartAttendance}
-        notifications={notifications}
-        onMarkAllNotificationsAsRead={handleMarkAllNotificationsAsRead}
-        onOpenSettings={() => setIsSettingsModalOpen(true)}
-        onOpenProfile={() => setIsProfileModalOpen(true)}
-        onOpenNotes={() => setIsNotesModalOpen(true)}
-        onOpenHelp={() => setIsHelpModalOpen(true)}
-        sekolahData={sekolahData}
-      />
+    <div className={shell ? "text-slate-900 pb-10" : "min-h-screen bg-slate-50/70 text-slate-900 pb-20"}>
+      {/* 1. TOPBAR (Hanya dirender jika tidak berada di dalam Persistent StudentAppShell) */}
+      {!shell && (
+        <ClassroomTopBar
+          onToggleSidebar={() => router.push("/")}
+          studentName={userProfile.nama_lengkap}
+          studentPhoto={userProfile.foto_url}
+          studentEmail={userProfile.email}
+          studentClass={userProfile.nama_kelas || "-"}
+          waliKelas="Ibu Siti Rahmawati, M.Pd."
+          isCheckedIn={isCheckedIn}
+          checkInStatus={checkInStatus}
+          checkInTime={checkInTime}
+          isPresensiClosed={isPresensiClosed}
+          onStartAttendance={handleStartAttendance}
+          notifications={notifications}
+          onMarkAllNotificationsAsRead={handleMarkAllNotificationsAsRead}
+          onOpenSettings={() => setIsSettingsModalOpen(true)}
+          onOpenProfile={() => setIsProfileModalOpen(true)}
+          onOpenNotes={() => setIsNotesModalOpen(true)}
+          onOpenHelp={() => setIsHelpModalOpen(true)}
+          sekolahData={sekolahData}
+        />
+      )}
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8">
+      <div className={shell ? "space-y-8 pt-2" : "max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8"}>
         {/* Navigation & Back Link */}
         <div className="flex items-center justify-between gap-4">
           <Link
@@ -706,7 +711,7 @@ export default function DaftarUjianClient({
             )}
           </section>
         </div>
-      </main>
+      </div>
 
       {/* 3. MODAL VERIFIKASI TOKEN */}
       {selectedExamForToken && (
@@ -826,54 +831,58 @@ export default function DaftarUjianClient({
         </div>
       )}
 
-      {/* 4. MODAL PENDUKUNG */}
-      <StudentNotesModal
-        isOpen={isNotesModalOpen}
-        onClose={() => setIsNotesModalOpen(false)}
-        notes={notes}
-        onCreateNote={handleCreateNote}
-        onDeleteNote={handleDeleteNote}
-      />
+      {/* 4. MODAL PENDUKUNG (Hanya jika standalone di luar StudentAppShell) */}
+      {!shell && (
+        <>
+          <StudentNotesModal
+            isOpen={isNotesModalOpen}
+            onClose={() => setIsNotesModalOpen(false)}
+            notes={notes}
+            onCreateNote={handleCreateNote}
+            onDeleteNote={handleDeleteNote}
+          />
 
-      <StudentProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-        studentName={userProfile.nama_lengkap}
-        studentEmail={userProfile.email}
-        namaKelas={userProfile.nama_kelas || "-"}
-        fotoUrl={userProfile.foto_url}
-        sekolahData={sekolahData}
-      />
+          <StudentProfileModal
+            isOpen={isProfileModalOpen}
+            onClose={() => setIsProfileModalOpen(false)}
+            studentName={userProfile.nama_lengkap}
+            studentEmail={userProfile.email}
+            namaKelas={userProfile.nama_kelas || "-"}
+            fotoUrl={userProfile.foto_url}
+            sekolahData={sekolahData}
+          />
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-      />
+          <SettingsModal
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+          />
 
-      <HelpCenterModal
-        isOpen={isHelpModalOpen}
-        onClose={() => setIsHelpModalOpen(false)}
-      />
+          <HelpCenterModal
+            isOpen={isHelpModalOpen}
+            onClose={() => setIsHelpModalOpen(false)}
+          />
 
-      <AttendanceModal
-        isOpen={isAttendanceModalOpen}
-        onClose={() => setIsAttendanceModalOpen(false)}
-        effectiveTime={getEffectiveCurrentTime()}
-        isLate={isPresensiLate()}
-        mockTime={null}
-        onSubmitSuccess={handleAttendanceSuccess}
-        onPresensiClosed={(time, errorMsg) => {
-          setToastNotification({
-            show: true,
-            title: "Presensi Ditutup (Status: Alpha)",
-            message:
-              errorMsg ||
-              "Batas waktu presensi telah berakhir (Pukul >08.00 WIB). Status kehadiran Anda tercatat Alpha. Silakan hubungi wali kelas Anda.",
-            time: `${time} WIB`,
-            type: "alpha",
-          });
-        }}
-      />
+          <AttendanceModal
+            isOpen={isAttendanceModalOpen}
+            onClose={() => setIsAttendanceModalOpen(false)}
+            effectiveTime={getEffectiveCurrentTime()}
+            isLate={isPresensiLate()}
+            mockTime={null}
+            onSubmitSuccess={handleAttendanceSuccess}
+            onPresensiClosed={(time, errorMsg) => {
+              setToastNotification({
+                show: true,
+                title: "Presensi Ditutup (Status: Alpha)",
+                message:
+                  errorMsg ||
+                  "Batas waktu presensi telah berakhir (Pukul >08.00 WIB). Status kehadiran Anda tercatat Alpha. Silakan hubungi wali kelas Anda.",
+                time: `${time} WIB`,
+                type: "alpha",
+              });
+            }}
+          />
+        </>
+      )}
 
       {/* Toast Notification */}
       <ToastNotification

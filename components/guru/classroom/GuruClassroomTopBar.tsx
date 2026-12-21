@@ -53,6 +53,7 @@ interface GuruClassroomTopBarProps {
   onOpenCreateClass?: () => void;
   onOpenCreateTask?: () => void;
   onOpenHelp?: () => void;
+  onNavigateMenu?: (view: string, targetHref: string) => void;
 }
 
 export default function GuruClassroomTopBar({
@@ -65,6 +66,7 @@ export default function GuruClassroomTopBar({
   onOpenCreateClass,
   onOpenCreateTask,
   onOpenHelp,
+  onNavigateMenu,
 }: GuruClassroomTopBarProps) {
   const router = useRouter();
   const { t, language } = useLanguage();
@@ -354,7 +356,7 @@ export default function GuruClassroomTopBar({
                 type="button"
                 onClick={() => {
                   setIsPlusMenuOpen(false);
-                  router.push("/guru/buat-soal");
+                  router.push("/buat-soal");
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition cursor-pointer"
               >
@@ -367,7 +369,11 @@ export default function GuruClassroomTopBar({
                 type="button"
                 onClick={() => {
                   setIsPlusMenuOpen(false);
-                  router.push("/guru/ujian/create");
+                  if (onNavigateMenu) {
+                    onNavigateMenu("ujian", "/guru/ujian/create");
+                  } else {
+                    router.push("/guru/ujian/create");
+                  }
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition cursor-pointer"
               >
@@ -406,7 +412,9 @@ export default function GuruClassroomTopBar({
                   type="button"
                   onClick={() => {
                     setIsAppsMenuOpen(false);
-                    if (typeof window !== "undefined" && window.location.pathname === "/guru") {
+                    if (onNavigateMenu) {
+                      onNavigateMenu("home", "/guru");
+                    } else if (typeof window !== "undefined" && window.location.pathname === "/guru") {
                       window.dispatchEvent(new CustomEvent("guru-navigate-home"));
                     } else {
                       router.push("/guru");
@@ -424,7 +432,11 @@ export default function GuruClassroomTopBar({
                   type="button"
                   onClick={() => {
                     setIsAppsMenuOpen(false);
-                    router.push("/guru/siswa");
+                    if (onNavigateMenu) {
+                      onNavigateMenu("kelola_siswa", "/guru/siswa");
+                    } else {
+                      router.push("/guru/siswa");
+                    }
                   }}
                   className="flex flex-col items-center justify-center p-3 rounded-2xl hover:bg-slate-100 transition text-center cursor-pointer group"
                 >
@@ -438,8 +450,8 @@ export default function GuruClassroomTopBar({
                   type="button"
                   onClick={() => {
                     setIsAppsMenuOpen(false);
-                    if (typeof window !== "undefined" && window.location.pathname === "/guru") {
-                      window.location.search = "?view=presensi";
+                    if (onNavigateMenu) {
+                      onNavigateMenu("presensi", "/guru?view=presensi");
                     } else {
                       router.push("/guru?view=presensi");
                     }
@@ -456,7 +468,11 @@ export default function GuruClassroomTopBar({
                   type="button"
                   onClick={() => {
                     setIsAppsMenuOpen(false);
-                    router.push("/guru/ujian");
+                    if (onNavigateMenu) {
+                      onNavigateMenu("ujian", "/guru/ujian");
+                    } else {
+                      router.push("/guru/ujian");
+                    }
                   }}
                   className="flex flex-col items-center justify-center p-3 rounded-2xl hover:bg-slate-100 transition text-center cursor-pointer group"
                 >

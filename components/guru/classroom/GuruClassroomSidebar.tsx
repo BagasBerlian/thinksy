@@ -33,8 +33,11 @@ export interface SidebarClassItem {
 
 interface GuruClassroomSidebarProps {
   isOpen?: boolean;
+  isDesktopOpen?: boolean;
+  isMobileOpen?: boolean;
   activeView?: GuruClassroomViewMode;
   onSelectView?: (view: GuruClassroomViewMode) => void;
+  onNavigateRoute?: (view: GuruClassroomViewMode, targetHref: string) => void;
   classes?: SidebarClassItem[];
   archivedCount?: number;
   onCreateClassClick?: () => void;
@@ -44,8 +47,11 @@ interface GuruClassroomSidebarProps {
 
 export default function GuruClassroomSidebar({
   isOpen = true,
+  isDesktopOpen,
+  isMobileOpen,
   activeView,
   onSelectView,
+  onNavigateRoute,
   classes: classesProp,
   onCreateClassClick,
   onCloseMobile,
@@ -89,21 +95,29 @@ export default function GuruClassroomSidebar({
   }, [classesProp]);
 
   const displayClasses = classesProp !== undefined ? classesProp : internalClasses;
+  const usesResponsiveShell =
+    isDesktopOpen !== undefined || isMobileOpen !== undefined;
 
-  if (!isOpen) return null;
+  if (!usesResponsiveShell && !isOpen) return null;
+
+  const responsiveVisibilityClass = usesResponsiveShell
+    ? `${isMobileOpen ? "flex" : "hidden"} ${
+        isDesktopOpen !== false ? "lg:flex" : "lg:hidden"
+      }`
+    : "flex";
 
   // Penentuan menu aktif secara MUTUALLY EXCLUSIVE (Hanya tepat 1 item yang boleh aktif / biru)
   const currentActive = (() => {
-    // 1. Rute halaman mandiri terpisah
-    if (pathname.startsWith("/guru/siswa")) return "kelola_siswa";
-    if (pathname.startsWith("/guru/rekapan")) return "rekapan";
-    if (pathname.startsWith("/guru/ujian")) return "ujian";
-
-    // 2. Jika prop activeView diberikan dari parent (/guru)
+    // 1. Jika prop activeView eksplisit dikirim oleh Persistent App Shell (termasuk optimistic pendingView saat transisi)
     if (activeView) {
       if (activeView === "matematika") return "mat-8";
       return activeView;
     }
+
+    // 2. Rute halaman mandiri terpisah
+    if (pathname.startsWith("/guru/siswa")) return "kelola_siswa";
+    if (pathname.startsWith("/guru/rekapan")) return "rekapan";
+    if (pathname.startsWith("/guru/ujian")) return "ujian";
 
     // 3. Fallback jika activeView tidak di-pass (misal akses URL /guru secara langsung)
     if (typeof window !== "undefined") {
@@ -128,8 +142,22 @@ export default function GuruClassroomSidebar({
   const isRekapan = currentActive === "rekapan";
   const isClassSelected = (clsId: string) => currentActive === clsId;
 
+  const closeMobileOnly = () => {
+    if (!onCloseMobile) return;
+    if (usesResponsiveShell) {
+      onCloseMobile();
+    } else if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      onCloseMobile();
+    }
+  };
+
   const handleNavigate = (view: GuruClassroomViewMode, targetHref: string) => {
-    if (onCloseMobile) onCloseMobile();
+    closeMobileOnly();
+
+    if (onNavigateRoute) {
+      onNavigateRoute(view, targetHref);
+      return;
+    }
 
     // Rute halaman mandiri terpisah (Kelola Siswa, Rekapan, Ujian) - langsung navigasi 1 kali klik!
     const isStandaloneRoute =
@@ -151,7 +179,9 @@ export default function GuruClassroomSidebar({
   };
 
   return (
-    <aside className="fixed top-16 left-0 bottom-0 w-68 sm:w-72 bg-white border-r border-slate-200/80 z-30 flex flex-col py-3 select-none overflow-y-auto">
+    <aside
+      className={`fixed top-16 left-0 bottom-0 w-68 sm:w-72 bg-white border-r border-slate-200/80 z-30 ${responsiveVisibilityClass} flex-col py-3 select-none overflow-y-auto shadow-lg lg:shadow-none`}
+    >
       <div className="space-y-1">
         {/* 1. Home */}
         <button
@@ -318,6 +348,7 @@ export default function GuruClassroomSidebar({
               <button
                 type="button"
                 onClick={() => {
+                  closeMobileOnly();
                   if (onCreateClassClick) {
                     onCreateClassClick();
                   } else {

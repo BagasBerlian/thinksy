@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useStudentShell } from "@/components/siswa/StudentAppShell";
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -37,6 +38,7 @@ export default function ScheduleClient({
   userProfile,
   initialSchedules,
 }: ScheduleClientProps) {
+  const shell = useStudentShell();
   const [viewMode, setViewMode] = useState<"today" | "week">("today");
   const [now, setNow] = useState<Date | null>(null);
 
@@ -97,43 +99,45 @@ export default function ScheduleClient({
   const daysOfWeek = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans pb-20">
-      {/* Top Header Navigation */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-4">
-          <div className="flex items-center space-x-3">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center justify-center p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
+    <div className={shell ? "text-slate-900 font-sans pb-10" : "min-h-screen bg-[#F8FAFC] text-slate-900 font-sans pb-20"}>
+      {/* Top Header Navigation (Hanya jika standalone di luar StudentAppShell) */}
+      {!shell && (
+        <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-4">
             <div className="flex items-center space-x-3">
-              <div className="h-10 w-10 flex items-center justify-center shrink-0">
-                <img src="/logo.png" alt="Thinksy Logo" className="w-full h-full object-contain" />
-              </div>
-              <div>
-                <h1 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
-                  Jadwal Saya
-                </h1>
-                <p className="text-xs text-slate-500 font-medium">
-                  Lihat agenda pembelajaran terintegrasi Thinksy
-                </p>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
+              <div className="flex items-center space-x-3">
+                <div className="h-10 w-10 flex items-center justify-center shrink-0">
+                  <img src="/logo.png" alt="Thinksy Logo" className="w-full h-full object-contain" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-extrabold text-[#0F172A] tracking-tight">
+                    Jadwal Saya
+                  </h1>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Lihat agenda pembelajaran terintegrasi Thinksy
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <Link
-            href="/dashboard"
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition shadow-xs cursor-pointer"
-          >
-            <span>Kembali ke Dashboard</span>
-          </Link>
-        </div>
-      </header>
+            <Link
+              href="/dashboard"
+              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+            >
+              <span>Kembali ke Dashboard</span>
+            </Link>
+          </div>
+        </header>
+      )}
 
       {/* Main Container */}
-      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-8 space-y-6">
+      <div className={shell ? "mx-auto max-w-5xl pt-2 space-y-6" : "mx-auto max-w-5xl px-4 sm:px-6 pt-8 space-y-6"}>
         {/* Toggle Mode Banner */}
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -298,7 +302,7 @@ export default function ScheduleClient({
             })}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }
