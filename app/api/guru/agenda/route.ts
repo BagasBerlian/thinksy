@@ -50,7 +50,7 @@ async function sendTargetedAgendaNotifications(
 
     if (!students || students.length === 0) return;
 
-    // Jika target_type === "kelas", ambil daftar rombel kelas siswa (8A, 8B, 8C) dari anggota_kelas
+    // Jika target_type === "kelas", ambil daftar jurusan siswa (TKR, TSM, DPIB, RPL, ANIMASI, PBS) dari anggota_kelas
     const studentKelasMap = new Map<string, { id: string; nama_kelas: string }>();
     if (agenda.target_type === "kelas") {
       try {

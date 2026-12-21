@@ -228,7 +228,7 @@ function addKelasTokens(set: Set<string>, raw?: string | null) {
  * Memeriksa apakah suatu agenda boleh dilihat oleh siswa berdasarkan:
  * - target_type === "all": semua siswa
  * - target_type === "class": Classes per tajuk mapel (Matematika, Coding, IPA, Bahasa Inggris, dll)
- * - target_type === "kelas": Rombel kelas siswa (8A, 8B, 8C)
+ * - target_type === "kelas": Jurusan siswa (TKR, TSM, DPIB, RPL, ANIMASI, PBS)
  * - target_type === "student": ID siswa khusus
  */
 export function isAgendaVisibleToStudent(

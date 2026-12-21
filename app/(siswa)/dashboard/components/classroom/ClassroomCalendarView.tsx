@@ -189,14 +189,14 @@ export default function ClassroomCalendarView({
     return set;
   }, [enrolledClasses]);
 
-  // Token rombel kelas milik siswa (8A, 8B, 8C) untuk target_type === "kelas"
+  // Token jurusan milik siswa (TKR, TSM, DPIB, RPL, ANIMASI, PBS) untuk target_type === "kelas"
   const studentKelasTokens = useMemo(() => {
     const set = new Set<string>();
     if (studentKelasId) set.add(String(studentKelasId).toLowerCase().trim());
     if (studentClassName) {
       const clean = String(studentClassName).toLowerCase().trim();
       set.add(clean);
-      const stripped = clean.replace(/^kelas\s+/i, "").trim();
+      const stripped = clean.replace(/^(kelas|jurusan)\s+/i, "").trim();
       if (stripped) {
         set.add(stripped);
         set.add(`kelas ${stripped}`);

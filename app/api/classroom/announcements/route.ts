@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       authorAvatarText = "S",
       authorAvatarColor = "bg-[#1a73e8]",
       subjectTag = "mat-8",
-      className = "Kelas 8-A (Matematika)",
+      className = "Matematika (RPL)",
       attachments = [],
       comment,
     } = body;

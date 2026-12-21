@@ -321,8 +321,8 @@ export default async function SiswaDashboardPage() {
 
   // 2. Fetch Jadwal Kelas Pelajaran Mingguan
   let schedules = [
-    { id: "s1", subject: "Matematika", teacher: "Ibu Siti Rahmawati, M.Pd.", day: "Senin", time: "08:00 - 09:30 WIB", room: "Ruang 8A" },
-    { id: "s2", subject: "Bahasa Inggris", teacher: "Budi Santoso, S.Pd.", day: "Rabu", time: "10:00 - 11:30 WIB", room: "Ruang 8A" },
+    { id: "s1", subject: "Matematika", teacher: "Ibu Siti Rahmawati, M.Pd.", day: "Senin", time: "08:00 - 09:30 WIB", room: "Ruang RPL" },
+    { id: "s2", subject: "Bahasa Inggris", teacher: "Budi Santoso, S.Pd.", day: "Rabu", time: "10:00 - 11:30 WIB", room: "Ruang TKR" },
     { id: "s3", subject: "Bahasa Indonesia", teacher: "Dra. Nurul Hidayah", day: "Jumat", time: "08:00 - 09:30 WIB", room: "Lab Bahasa" },
   ];
 
@@ -620,7 +620,7 @@ export default async function SiswaDashboardPage() {
           );
         });
 
-  // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, classes yang diikuti, rombel kelas (8A/8B/8C), atau ID siswa ini
+  // Filter agenda akademik agar siswa hanya menerima event untuk semua siswa, mapel yang diikuti, jurusan (TKR/TSM/DPIB/RPL/ANIMASI/PBS), atau ID siswa ini
   const agendasData = filterAgendasForStudent(
     mergeDbAndStoredAgendas(dbAgendas || []),
     user.id,

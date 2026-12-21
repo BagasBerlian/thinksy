@@ -23,7 +23,7 @@ export const DEFAULT_CLASS_THEME: ActiveClassTheme = {
   name: "Matematika (Kelas 8)",
   mapel: "Matematika",
   section: "Fase D • Kurikulum Merdeka",
-  room: "Ruang 8-A",
+  room: "Ruang RPL",
   subjectCode: "mtk8xpk",
   themeColor: "#1967D2",
   bgGradient: "from-blue-700 via-indigo-700 to-slate-900",

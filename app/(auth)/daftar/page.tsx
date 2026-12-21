@@ -539,7 +539,7 @@ function DaftarFormContent() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] flex flex-col items-center justify-center py-8 sm:py-12 px-4 sm:px-6 font-sans antialiased text-slate-800">
+    <div className="min-h-screen w-full flex flex-col lg:flex-row bg-[#081220] font-sans antialiased text-slate-800 selection:bg-blue-600 selection:text-white">
       {/* Toast Notifikasi Pojok Kanan Atas: Akun OAuth Belum Terdaftar */}
       {showOAuthToast && (
         <div
@@ -570,31 +570,72 @@ function DaftarFormContent() {
         </div>
       )}
 
-      <div className="w-full max-w-[560px] flex flex-col items-center">
-        {/* Header Brand Seragam dengan /masuk */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 mb-2.5">
+      {/* ======================================================== */}
+      {/* SISI KIRI: BRANDING & ILUSTRASI HERO THINKSY             */}
+      {/* ======================================================== */}
+      <div className="lg:w-1/2 min-h-full relative flex flex-col justify-between p-8 sm:p-12 lg:p-16 bg-gradient-to-br from-[#0B1A2E] via-[#0D2342] to-[#071324] text-white overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800/80">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(#1E3A8A_1px,transparent_1px)] [background-size:24px_24px] opacity-20 pointer-events-none" />
+
+        {/* Header Logo Thinksy */}
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-2 shadow-xl shadow-blue-900/30 flex items-center justify-center">
             <img
               src="/logo.png"
               alt="Thinksy Logo"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain filter drop-shadow"
             />
           </div>
-          <h1 className="text-2xl font-bold text-[#0B1A2E] tracking-tight">Thinksy</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Buat akun siswa untuk mulai belajar dan mengakses kelas.
+          <span className="text-2xl font-extrabold tracking-tight text-white font-sans">
+            Thinksy
+          </span>
+        </div>
+
+        {/* Centerpiece Hero Illustration & Headlines */}
+        <div className="relative z-10 my-auto py-8 sm:py-12 flex flex-col items-center text-center max-w-lg mx-auto">
+          <div className="relative w-full max-w-[340px] sm:max-w-[400px] aspect-[4/3] mb-8 rounded-3xl overflow-hidden shadow-[0_20px_50px_rgba(8,20,40,0.6)] border border-white/10 group">
+            <img
+              src="/images/thinksy-hero.jpg"
+              alt="Mulai Perjalanan Belajarmu - Thinksy"
+              className="w-full h-full object-cover transform transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1A2E]/80 via-transparent to-transparent pointer-events-none" />
+          </div>
+
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white mb-3">
+            Mulai Perjalanan Belajarmu
+          </h2>
+          <p className="text-sm sm:text-base text-slate-300/90 leading-relaxed font-normal max-w-md">
+            Satu akun resmi untuk satu siswa. Data pendaftaran Anda langsung membentuk profil digital dan Kartu Pelajar terverifikasi.
           </p>
         </div>
 
-        {/* Kartu Form Registrasi */}
-        <div className="w-full bg-white rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgb(15,23,42,0.03)] p-6 sm:p-8">
+        {/* Footer Sisi Kiri */}
+        <div className="relative z-10 pt-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2 border-t border-white/10">
+          <span>&copy; {new Date().getFullYear()} Thinksy Education. Hak Cipta Dilindungi.</span>
+          <div className="flex items-center gap-4 text-slate-400 text-xs">
+            <span className="hover:text-white cursor-pointer transition-colors">Bantuan</span>
+            <span>•</span>
+            <span className="hover:text-white cursor-pointer transition-colors">Privasi</span>
+            <span>•</span>
+            <span className="hover:text-white cursor-pointer transition-colors">Syarat Ketentuan</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* SISI KANAN: FORM PENDAFTARAN                             */}
+      {/* ======================================================== */}
+      <div className="lg:w-1/2 min-h-screen bg-[#F8FAFC] flex flex-col justify-start items-center py-10 px-4 sm:px-8 lg:px-12 overflow-y-auto">
+        <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200/80 p-6 sm:p-10 my-auto">
           {/* Heading Step */}
           <div className="flex items-start justify-between gap-4 pb-5 mb-5 border-b border-slate-100">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-[#0B1A2E] tracking-tight">
-                {step === 1 ? "Data Diri Siswa" : "Foto Profil Siswa"}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#0B1A2E] tracking-tight">
+                {step === 1 ? "Buat Akun Siswa Baru" : "Foto Profil Siswa"}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
                 {step === 1
                   ? "Isi data sesuai identitas sekolah Anda."
                   : "Pilih foto standar atau unggah pasfoto Anda sendiri."}
@@ -1112,18 +1153,19 @@ function DaftarFormContent() {
               </div>
             </div>
           )}
+        {/* Footer Link Login */}
+        <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+          <p className="text-xs text-slate-500 font-medium">
+            Sudah punya akun?
+            <Link
+              href={`/masuk${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+              className="text-[#0B1A2E] font-semibold hover:underline ml-1"
+            >
+              Masuk di sini
+            </Link>
+          </p>
         </div>
-
-        {/* Footer konsisten dengan /masuk */}
-        <p className="text-xs text-slate-500 font-medium text-center mt-6">
-          Sudah punya akun?
-          <Link
-            href={`/masuk${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-            className="text-[#0B1A2E] font-semibold hover:underline ml-1"
-          >
-            Masuk
-          </Link>
-        </p>
+        </div>
       </div>
     </div>
   );

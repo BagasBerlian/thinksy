@@ -45,7 +45,7 @@ export default function TeacherHelpModal({
         },
         {
           q: "Bagaimana cara siswa bergabung ke kelas?",
-          a: "Setiap kelas memiliki Kode Token unik (misalnya: MAT-8A). Berikan kode tersebut kepada siswa untuk dimasukkan pada menu 'Gabung Kelas' di dashboard siswa mereka.",
+          a: "Setiap mapel memiliki Kode Token unik (misalnya: MAT-RPL). Berikan kode tersebut kepada siswa untuk dimasukkan pada menu 'Gabung Mapel' di dashboard siswa mereka.",
         },
         {
           q: "Bagaimana cara mengunggah tugas atau materi?",

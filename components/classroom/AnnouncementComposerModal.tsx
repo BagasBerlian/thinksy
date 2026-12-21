@@ -43,10 +43,10 @@ export default function AnnouncementComposerModal({
   onSubmit,
   editingPost,
   availableClasses = [
-    { id: "mat-8", name: "Kelas 8-A (Matematika)" },
-    { id: "tech-sd", name: "Level SD - Tech" },
-    { id: "indo-8", name: "Kelas 8-A (Bahasa Indonesia)" },
-    { id: "ing-8", name: "Kelas 8-A (Bahasa Inggris)" },
+    { id: "mat-8", name: "Matematika (RPL)" },
+    { id: "tech-sd", name: "Pemrograman & Teknologi (RPL)" },
+    { id: "indo-8", name: "Bahasa Indonesia (TKR)" },
+    { id: "ing-8", name: "Bahasa Inggris (PBS)" },
   ],
   currentClassId = "mat-8",
 }: AnnouncementComposerModalProps) {
@@ -135,7 +135,7 @@ export default function AnnouncementComposerModal({
     onSubmit({
       text: text.trim(),
       subjectTag: selectedClass,
-      className: currentClassObj?.name || "Kelas 8-A",
+      className: currentClassObj?.name || "Jurusan RPL",
       attachments,
       id: editingPost?.id,
     });

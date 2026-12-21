@@ -430,13 +430,13 @@ export default function RekapanClient({ initialData }: RekapanClientProps) {
             )}
 
             <div className="flex items-center gap-2">
-              <label className="text-xs font-bold text-slate-600">Kelas:</label>
+              <label className="text-xs font-bold text-slate-600">Jurusan:</label>
               <select
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
               >
-                <option value="all">Semua Kelas</option>
+                <option value="all">Semua Jurusan</option>
                 {data.availableClasses.map((cls) => (
                   <option key={cls.id} value={cls.id}>
                     {cls.name}
