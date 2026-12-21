@@ -13,6 +13,7 @@ interface AdminTopBarProps {
   adminPhoto?: string | null;
   adminRoleLabel?: string;
   schoolName?: string;
+  onLogoClick?: () => void;
 }
 
 export default function AdminTopBar({
@@ -22,6 +23,7 @@ export default function AdminTopBar({
   adminPhoto = null,
   adminRoleLabel = "Administrator Sekolah",
   schoolName = "SMK Muhammadiyah 1",
+  onLogoClick,
 }: AdminTopBarProps) {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -56,6 +58,12 @@ export default function AdminTopBar({
 
         <Link
           href="/admin"
+          onClick={(e) => {
+            if (onLogoClick) {
+              e.preventDefault();
+              onLogoClick();
+            }
+          }}
           className="flex items-center gap-2.5 hover:opacity-90 transition group"
         >
           <div className="w-9 h-9 sm:w-10 sm:h-10 relative shrink-0 flex items-center justify-center">
