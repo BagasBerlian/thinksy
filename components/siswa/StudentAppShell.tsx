@@ -1060,7 +1060,7 @@ export default function StudentAppShell({
         ruang:
           newClass.ruang ||
           newClass.room ||
-          (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang 8-A"),
+          (isIpa ? "Lab IPA" : isCoding ? "Lab Komputer" : "Ruang RPL"),
         kode_kelas:
           newClass.kode_kelas ||
           newClass.subjectCode ||
