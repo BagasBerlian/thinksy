@@ -56,7 +56,7 @@ interface ContributionDay {
 export default function ClassroomProfileView({
   studentName = "Siswa",
   studentEmail = "siswa@sekolah.sch.id",
-  studentClass = "Kelas 8A",
+  studentClass = "-",
   schoolName = "SMK Muhammadiyah 1",
   waliKelas = "-",
   studentPhoto = DEFAULT_STUDENT_PHOTO,

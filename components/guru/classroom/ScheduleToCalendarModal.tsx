@@ -340,7 +340,7 @@ export function ScheduleAgendaFormModal({
       return;
     }
     if (targetType === "kelas" && targetKelasIds.length === 0) {
-      setErrorMsg("Pilih minimal satu Kelas (8A/8B/8C) target.");
+      setErrorMsg("Pilih minimal satu Jurusan target.");
       return;
     }
     if (targetType === "student" && targetStudentIds.length === 0) {
@@ -575,7 +575,7 @@ export function ScheduleAgendaFormModal({
                 {[
                   { id: "all", label: "Semua Siswa" },
                   { id: "class", label: "Mapel (Mata Pelajaran)" },
-                  { id: "kelas", label: "Kelas (8A/8B/8C)" },
+                  { id: "kelas", label: "Jurusan" },
                   { id: "student", label: "Siswa Khusus" },
                 ].map((opt) => (
                   <button
@@ -628,10 +628,10 @@ export function ScheduleAgendaFormModal({
               {targetType === "kelas" && (
                 <div className="space-y-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                   <div className="text-[11px] text-slate-600 font-medium">
-                    Pilih Kelas (rombel 8A / 8B / 8C) yang melihat event ini ({targetKelasIds.length} dipilih):
+                    Pilih Jurusan (TKR / TSM / DPIB / RPL / ANIMASI / PBS) yang melihat event ini ({targetKelasIds.length} dipilih):
                   </div>
                   {availableKelas.length === 0 ? (
-                    <p className="text-xs text-slate-500">Belum ada rombel kelas (8A/8B/8C) terdaftar.</p>
+                    <p className="text-xs text-slate-500">Belum ada jurusan terdaftar.</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                       {availableKelas.map((kls) => {

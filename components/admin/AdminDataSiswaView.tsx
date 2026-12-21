@@ -302,13 +302,13 @@ export default function AdminDataSiswaView() {
                 onChange={(e) => setKelasFilter(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:border-slate-400 cursor-pointer"
               >
-                <option value="all">Semua Kelas ({students.length})</option>
+                <option value="all">Semua Jurusan ({students.length})</option>
                 {kelasOptions.map((k) => (
                   <option key={k.id} value={k.id}>
-                    Kelas {k.nama_kelas}
+                    Jurusan {k.nama_kelas}
                   </option>
                 ))}
-                <option value="__none__">Belum Masuk Kelas</option>
+                <option value="__none__">Belum Pilih Jurusan</option>
               </select>
               <span className="text-xs text-slate-500">
                 Menampilkan {filteredStudents.length} siswa
@@ -343,7 +343,7 @@ export default function AdminDataSiswaView() {
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <th className="py-3 px-4">Siswa</th>
                     <th className="py-3 px-4">NISN / NIS</th>
-                    <th className="py-3 px-4">Kelas</th>
+                    <th className="py-3 px-4">Jurusan</th>
                     <th className="py-3 px-4">No. WA</th>
                     <th className="py-3 px-4">Kelengkapan</th>
                     <th className="py-3 px-4 text-right">Aksi</th>
@@ -382,7 +382,7 @@ export default function AdminDataSiswaView() {
                       <td className="py-3.5 px-4">
                         {st.nama_kelas ? (
                           <span className="inline-flex px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-800 font-semibold text-[11px]">
-                            Kelas {st.nama_kelas}
+                            {st.nama_kelas}
                           </span>
                         ) : (
                           <span className="inline-flex px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-[11px]">
@@ -613,7 +613,7 @@ export default function AdminDataSiswaView() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Rombel Kelas
+                    Jurusan
                   </label>
                   <select
                     value={editingStudent.kelas_id}
@@ -622,10 +622,10 @@ export default function AdminDataSiswaView() {
                     }
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-slate-600"
                   >
-                    <option value="">-- Belum Masuk Kelas --</option>
+                    <option value="">-- Belum Pilih Jurusan --</option>
                     {kelasOptions.map((k) => (
                       <option key={k.id} value={k.id}>
-                        Kelas {k.nama_kelas}
+                        {k.nama_kelas}
                       </option>
                     ))}
                   </select>

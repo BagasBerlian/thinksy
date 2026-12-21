@@ -58,7 +58,7 @@ const MAPEL_PRESETS = [
     color: "#2563EB",
     bgGradient: "from-blue-600 via-indigo-600 to-slate-950",
     illustration: "math",
-    defaultRoom: "Ruang 8-A",
+    defaultRoom: "Ruang TKR",
     icon: "📐",
     category: "Sains & Logika",
     tags: ["matematika", "mtk", "aljabar", "geometri", "hitung", "math"],
@@ -80,7 +80,7 @@ const MAPEL_PRESETS = [
     color: "#7C3AED",
     bgGradient: "from-violet-600 via-purple-700 to-indigo-950",
     illustration: "book",
-    defaultRoom: "Ruang 8-B",
+    defaultRoom: "Ruang RPL",
     icon: "📚",
     category: "Bahasa & Literasi",
     tags: ["bahasa", "indonesia", "sastra", "literasi", "bin"],
@@ -113,7 +113,7 @@ const MAPEL_PRESETS = [
     color: "#D97706",
     bgGradient: "from-amber-500 via-orange-600 to-stone-950",
     illustration: "social",
-    defaultRoom: "Ruang 8-C",
+    defaultRoom: "Ruang PBS",
     icon: "🌍",
     category: "Sosial & Humaniora",
     tags: ["ips", "sejarah", "geografi", "sosiologi", "ekonomi"],
@@ -124,7 +124,7 @@ const MAPEL_PRESETS = [
     color: "#4F46E5",
     bgGradient: "from-indigo-600 via-blue-700 to-slate-950",
     illustration: "civics",
-    defaultRoom: "Ruang 8-A",
+    defaultRoom: "Ruang TKR",
     icon: "🏛️",
     category: "Kewarganegaraan",
     tags: ["ppkn", "pancasila", "kewarganegaraan", "hukum", "ppk"],
@@ -254,7 +254,7 @@ export default function CreateClassModal({
   const [selectedPreset, setSelectedPreset] = useState<string>("Matematika");
   const [className, setClassName] = useState<string>("Matematika (Kelas 8)");
   const [section, setSection] = useState<string>("Kelas 8 • Fase D Kurikulum Merdeka");
-  const [room, setRoom] = useState<string>("Ruang 8-A");
+  const [room, setRoom] = useState<string>("Ruang RPL");
   const [subject, setSubject] = useState<string>("Matematika");
   const [classToken, setClassToken] = useState<string>("mtk8xpk");
   const [themeColor, setThemeColor] = useState<string>("#2563EB");
@@ -423,7 +423,7 @@ export default function CreateClassModal({
       name: cleanName,
       mapel: effectiveSubject,
       section: section.trim() || "Kelas 8 • Fase D",
-      room: room.trim() || "Ruang 8-A",
+      room: room.trim() || "Ruang RPL",
       subjectCode: classToken.trim().toLowerCase(),
       themeColor,
       bgGradient,
@@ -638,7 +638,7 @@ export default function CreateClassModal({
                     type="text"
                     value={room}
                     onChange={(e) => setRoom(e.target.value)}
-                    placeholder="Misal: Ruang 8-A atau Lab"
+                    placeholder="Misal: Ruang RPL atau Lab"
                     className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B57D0]/20 focus:border-[#0B57D0] transition"
                   />
                   <MapPin className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -744,7 +744,7 @@ export default function CreateClassModal({
                       Pratinjau Banner
                     </span>
                     <span className="text-[10px] text-white/80 font-medium truncate">
-                      {room || "Ruang 8-A"}
+                      {room || "Ruang RPL"}
                     </span>
                   </div>
 

@@ -607,7 +607,7 @@ export default function FloatingGuruAssistantModal() {
                           required
                           value={noteTitle}
                           onChange={(e) => setNoteTitle(e.target.value)}
-                          placeholder="contoh: Persiapan Ujian Tengah Semester 8A"
+                          placeholder="contoh: Persiapan Ujian Tengah Semester RPL"
                           className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-amber-500/50"
                         />
                       </div>

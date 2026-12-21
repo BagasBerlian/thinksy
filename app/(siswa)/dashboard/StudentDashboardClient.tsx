@@ -2463,7 +2463,7 @@ export default function StudentDashboardClient({
             <ClassroomProfileView
               studentName={studentName}
               studentEmail={studentEmail}
-              studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "8A"}
+              studentClass={profileState.nama_kelas || userProfile?.nama_kelas || "-"}
               schoolName={sekolahData?.nama || "SMK Muhammadiyah 1"}
               waliKelas={enrolledClasses?.[0]?.nama_guru || "-"}
               studentPhoto={studentPhoto}

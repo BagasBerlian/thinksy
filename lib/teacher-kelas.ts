@@ -46,11 +46,11 @@ export function writeTeacherAssignmentsMap(map: Record<string, string[]>) {
 }
 
 /**
- * Mengambil daftar kelas rombel (mis. 8A, 8B, 8C) yang boleh diakses oleh guru pada hari ini:
- * 1. Admin sekolah -> semua kelas.
- * 2. Wali kelas (`kelas.wali_kelas_id === teacherId`) -> selalu punya akses ke kelas perwaliannya.
- * 3. Guru mapel yang memiliki jadwal pada hari ini (WIB) di tabel `jadwal_kelas` untuk kelas tersebut.
- * 4. Fallback transisi: jika suatu kelas BELUM memiliki jadwal sama sekali di `jadwal_kelas`,
+ * Mengambil daftar jurusan/rombel (TKR, TSM, DPIB, RPL, ANIMASI, PBS) yang boleh diakses oleh guru pada hari ini:
+ * 1. Admin sekolah -> semua jurusan.
+ * 2. Wali kelas (`kelas.wali_kelas_id === teacherId`) -> selalu punya akses ke jurusan perwaliannya.
+ * 3. Guru mapel yang memiliki jadwal pada hari ini (WIB) di tabel `jadwal_kelas` untuk jurusan tersebut.
+ * 4. Fallback transisi: jika suatu jurusan BELUM memiliki jadwal sama sekali di `jadwal_kelas`,
  *    gunakan pemetaan pengampu di `data/guru_kelas_assignments.json`.
  */
 export async function getTeacherAssignedKelas(
@@ -75,7 +75,7 @@ export async function getTeacherAssignedKelas(
     const { rows } = await pool.query(
       `SELECT id, nama_kelas, sekolah_id, wali_kelas_id
        FROM public.kelas
-       ORDER BY nama_kelas ASC`
+       ORDER BY array_position(ARRAY['TKR','TSM','DPIB','RPL','ANIMASI','PBS'], upper(trim(nama_kelas))), nama_kelas ASC`
     );
     allKelas = rows.map((r: any) => ({
       id: String(r.id),

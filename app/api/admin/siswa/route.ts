@@ -75,7 +75,8 @@ export async function GET() {
          ORDER BY k.nama_kelas ASC NULLS LAST, p.nama_lengkap ASC`
       ),
       pool.query(
-        `SELECT id, nama_kelas FROM public.kelas ORDER BY nama_kelas ASC`
+        `SELECT id, nama_kelas FROM public.kelas
+         ORDER BY array_position(ARRAY['TKR','TSM','DPIB','RPL','ANIMASI','PBS'], upper(trim(nama_kelas))), nama_kelas ASC`
       ),
     ]);
 

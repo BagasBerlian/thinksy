@@ -88,7 +88,7 @@ export async function GET() {
         name: st.nama_lengkap || "Siswa",
         email: st.email || "",
         nis: `2604${80 + idx}`,
-        class: idx % 3 === 0 ? "8A" : idx % 3 === 1 ? "8B" : "8C",
+        class: ["TKR", "TSM", "DPIB", "RPL", "ANIMASI", "PBS"][idx % 6],
         points,
         streak,
         statusKeaktifan,

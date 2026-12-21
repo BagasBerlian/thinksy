@@ -3,7 +3,7 @@ import { getDbPool } from "@/lib/db";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_REGISTRATION_CLASSES = ["8A", "8B", "8C"];
+const ALLOWED_REGISTRATION_CLASSES = ["TKR", "TSM", "DPIB", "RPL", "ANIMASI", "PBS"];
 
 export interface SekolahRefItem {
   id: string;
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
            WHERE ($1::uuid IS NULL OR k.sekolah_id = $1::uuid)
              AND upper(trim(k.nama_kelas)) = ANY($4::text[])
              AND ($2 = '' OR k.nama_kelas ILIKE $3)
-           ORDER BY k.nama_kelas ASC
+           ORDER BY array_position($4::text[], upper(trim(k.nama_kelas))), k.nama_kelas ASC
            LIMIT 30`,
           [validSekolahId, rawQuery, likePattern, ALLOWED_REGISTRATION_CLASSES]
         );

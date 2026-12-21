@@ -585,7 +585,7 @@ export default function FloatingGuruSpeedDial() {
                       required
                       value={noteTitle}
                       onChange={(e) => setNoteTitle(e.target.value)}
-                      placeholder="contoh: Jadwal Remedial 8A"
+                      placeholder="contoh: Jadwal Remedial RPL"
                       className="w-full px-3 py-2 bg-white border border-zinc-300 text-xs font-mono text-zinc-950 focus:outline-none focus:border-zinc-950"
                     />
                   </div>

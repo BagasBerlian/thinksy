@@ -149,7 +149,7 @@ export default function AdminDashboardHomeView({
     if (data.alerts.studentsWithoutKelasCount > 0) {
       attentionItems.push({
         id: "unassigned-students",
-        text: `${data.alerts.studentsWithoutKelasCount} siswa belum tergabung ke rombel kelas (8A/8B/8C).`,
+        text: `${data.alerts.studentsWithoutKelasCount} siswa belum tergabung ke jurusan (TKR/TSM/DPIB/RPL/ANIMASI/PBS).`,
         actionLabel: "Kelola Data",
         targetView: "data_siswa",
         tone: "amber",
@@ -158,7 +158,7 @@ export default function AdminDashboardHomeView({
     if (data.alerts.kelasWithoutWaliNames.length > 0) {
       attentionItems.push({
         id: "no-wali",
-        text: `Kelas ${data.alerts.kelasWithoutWaliNames.join(", ")} belum memiliki Wali Kelas.`,
+        text: `Jurusan ${data.alerts.kelasWithoutWaliNames.join(", ")} belum memiliki Wali Kelas.`,
         actionLabel: "Atur Kelas",
         targetView: "management_class",
         tone: "amber",
@@ -167,7 +167,7 @@ export default function AdminDashboardHomeView({
     if (data.alerts.kelasWithoutJadwalTodayNames.length > 0) {
       attentionItems.push({
         id: "no-jadwal",
-        text: `Belum ada jadwal mapel hari ${data.hari} untuk Kelas ${data.alerts.kelasWithoutJadwalTodayNames.join(", ")}.`,
+        text: `Belum ada jadwal mapel hari ${data.hari} untuk Jurusan ${data.alerts.kelasWithoutJadwalTodayNames.join(", ")}.`,
         actionLabel: "Atur Jadwal",
         targetView: "management_class",
         tone: "slate",
@@ -314,7 +314,7 @@ export default function AdminDashboardHomeView({
               Kehadiran Sekolah Hari Ini
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Pantauan ringkas status presensi seluruh siswa per rombel kelas.
+              Pantauan ringkas status presensi seluruh siswa per jurusan.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -350,7 +350,7 @@ export default function AdminDashboardHomeView({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-slate-900">
-                    Kelas {kls.nama_kelas}
+                    Jurusan {kls.nama_kelas}
                   </span>
                   <span className="text-xs font-semibold text-slate-700">
                     {kls.hadirHariIni}/{kls.totalSiswa} hadir

@@ -586,7 +586,7 @@ export default function DaftarUjianClient({
         studentName={userProfile.nama_lengkap}
         studentPhoto={userProfile.foto_url}
         studentEmail={userProfile.email}
-        studentClass={userProfile.nama_kelas || "Kelas 8A"}
+        studentClass={userProfile.nama_kelas || "-"}
         waliKelas="Ibu Siti Rahmawati, M.Pd."
         isCheckedIn={isCheckedIn}
         checkInStatus={checkInStatus}
@@ -840,7 +840,7 @@ export default function DaftarUjianClient({
         onClose={() => setIsProfileModalOpen(false)}
         studentName={userProfile.nama_lengkap}
         studentEmail={userProfile.email}
-        namaKelas={userProfile.nama_kelas || "Kelas 8A"}
+        namaKelas={userProfile.nama_kelas || "-"}
         fotoUrl={userProfile.foto_url}
         sekolahData={sekolahData}
       />

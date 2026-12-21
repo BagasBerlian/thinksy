@@ -69,7 +69,7 @@ export async function GET() {
         `SELECT k.id, k.nama_kelas, k.wali_kelas_id, p.nama_lengkap AS wali_kelas_nama
          FROM public.kelas k
          LEFT JOIN public.profil p ON p.id = k.wali_kelas_id
-         ORDER BY k.nama_kelas ASC`
+         ORDER BY array_position(ARRAY['TKR','TSM','DPIB','RPL','ANIMASI','PBS'], upper(trim(k.nama_kelas))), k.nama_kelas ASC`
       ),
       pool.query(`SELECT kelas_id, siswa_id FROM public.anggota_kelas`),
       pool.query(

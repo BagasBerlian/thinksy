@@ -683,14 +683,14 @@ export default function ManagementKelasTabScreen({
 
   // Real students state from Supabase / Mock database
   const [studentsList, setStudentsList] = useState<any[]>(() => [
-    { id: "st-1", name: "Ahmad Raihan", nisn: "0081234567", kelas: "8A", points: 620, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Ahmad Raihan", nisn: "0081234567", foto: "/images/pasfoto-siswa-1.jpg" }) },
-    { id: "st-2", name: "Aisyah Putri Azzahra", nisn: "0081234568", kelas: "8A", points: 580, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Aisyah Putri Azzahra", nisn: "0081234568", foto: "/images/pasfoto-siswa-2.jpg" }) },
-    { id: "st-3", name: "Budi Santoso", nisn: "0081234569", kelas: "8B", points: 540, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Budi Santoso", nisn: "0081234569", foto: "/images/pasfoto-siswa-1.jpg" }) },
-    { id: "st-4", name: "Citra Dewi Lestari", nisn: "0081234570", kelas: "8A", points: 510, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Citra Dewi Lestari", nisn: "0081234570", foto: "/images/pasfoto-siswa-2.jpg" }) },
-    { id: "st-5", name: "Dika Pratama", nisn: "0081234571", kelas: "8C", points: 490, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Dika Pratama", nisn: "0081234571", foto: "/images/pasfoto-siswa-1.jpg" }) },
-    { id: "st-6", name: "Fathir Muhammad", nisn: "0081234572", kelas: "8B", points: 475, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Fathir Muhammad", nisn: "0081234572", foto: "/images/pasfoto-siswa-1.jpg" }) },
-    { id: "st-7", name: "Khadijah Nurul", nisn: "0081234573", kelas: "8A", points: 460, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Khadijah Nurul", nisn: "0081234573", foto: "/images/pasfoto-siswa-2.jpg" }) },
-    { id: "st-8", name: "Rizky Ramadhan", nisn: "0081234574", kelas: "8C", points: 430, hadir: false, online: false, foto: resolveStudentPhoto({ name: "Rizky Ramadhan", nisn: "0081234574", foto: "/images/pasfoto-siswa-1.jpg" }) },
+    { id: "st-1", name: "Ahmad Raihan", nisn: "0081234567", kelas: "TKR", points: 620, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Ahmad Raihan", nisn: "0081234567", foto: "/images/pasfoto-siswa-1.jpg" }) },
+    { id: "st-2", name: "Aisyah Putri Azzahra", nisn: "0081234568", kelas: "RPL", points: 580, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Aisyah Putri Azzahra", nisn: "0081234568", foto: "/images/pasfoto-siswa-2.jpg" }) },
+    { id: "st-3", name: "Budi Santoso", nisn: "0081234569", kelas: "TSM", points: 540, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Budi Santoso", nisn: "0081234569", foto: "/images/pasfoto-siswa-1.jpg" }) },
+    { id: "st-4", name: "Citra Dewi Lestari", nisn: "0081234570", kelas: "ANIMASI", points: 510, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Citra Dewi Lestari", nisn: "0081234570", foto: "/images/pasfoto-siswa-2.jpg" }) },
+    { id: "st-5", name: "Dika Pratama", nisn: "0081234571", kelas: "DPIB", points: 490, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Dika Pratama", nisn: "0081234571", foto: "/images/pasfoto-siswa-1.jpg" }) },
+    { id: "st-6", name: "Fathir Muhammad", nisn: "0081234572", kelas: "PBS", points: 475, hadir: true, online: true, foto: resolveStudentPhoto({ name: "Fathir Muhammad", nisn: "0081234572", foto: "/images/pasfoto-siswa-1.jpg" }) },
+    { id: "st-7", name: "Khadijah Nurul", nisn: "0081234573", kelas: "RPL", points: 460, hadir: true, online: false, foto: resolveStudentPhoto({ name: "Khadijah Nurul", nisn: "0081234573", foto: "/images/pasfoto-siswa-2.jpg" }) },
+    { id: "st-8", name: "Rizky Ramadhan", nisn: "0081234574", kelas: "TKR", points: 430, hadir: false, online: false, foto: resolveStudentPhoto({ name: "Rizky Ramadhan", nisn: "0081234574", foto: "/images/pasfoto-siswa-1.jpg" }) },
   ]);
 
   // Fetch real students from Supabase on mount & sync joined students + shared notes
@@ -706,7 +706,7 @@ export default function ManagementKelasTabScreen({
               id: st.id || `st-db-${idx}`,
               name: st.nama_lengkap || "Siswa",
               nisn: st.nisn || `00812345${idx}`,
-              kelas: st.kelas || "8A",
+              kelas: st.kelas || "-",
               points: st.total_poin || 450,
               hadir: true,
               online: idx % 2 === 0,
@@ -787,7 +787,7 @@ export default function ManagementKelasTabScreen({
             id: newStudent.id || `st-${Date.now()}`,
             name: newStudent.name,
             nisn: newStudent.nisn || "0089247182",
-            kelas: newStudent.kelas || "8A",
+            kelas: newStudent.kelas || "-",
             points: newStudent.points || 450,
             hadir: true,
             online: true,
@@ -1818,7 +1818,7 @@ export default function ManagementKelasTabScreen({
                       maxLength={10}
                       value={customClassCodeInput}
                       onChange={(e) => setCustomClassCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Contoh: MAT8A"
+                      placeholder="Contoh: MATRPL"
                       className="w-full text-sm font-mono font-bold px-3 py-1.5 rounded-xl border border-blue-400 bg-blue-50/50 text-blue-900 focus:outline-none uppercase"
                     />
                     <div className="flex items-center justify-end gap-1.5 text-xs">

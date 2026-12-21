@@ -353,7 +353,7 @@ function DaftarFormContent() {
         (k) => k.label.toLowerCase() === namaKelas.trim().toLowerCase()
       );
     if (!exactKelas) {
-      setErrorMessage("Silakan pilih Kelas dari daftar yang tersedia.");
+      setErrorMessage("Silakan pilih Jurusan dari daftar yang tersedia.");
       return;
     }
     if (selectedKelasId !== exactKelas.id) {
@@ -782,22 +782,22 @@ function DaftarFormContent() {
                 </div>
               </div>
 
-              {/* Kelas & Nomor WhatsApp */}
+              {/* Jurusan & Nomor WhatsApp */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <RealtimeAutocompleteInput
                   id="reg-kelas"
-                  label="Kelas"
+                  label="Jurusan"
                   required
                   value={namaKelas}
                   selectedId={selectedKelasId}
-                  placeholder="Pilih kelas (8A, 8B, 8C)..."
+                  placeholder="Pilih jurusan (TKR, TSM, DPIB, RPL, ANIMASI, PBS)..."
                   icon={<BookOpen className="w-4 h-4 text-slate-400" />}
                   options={kelasOptions}
                   isLoading={isLoadingKelas}
                   emptyMessage={
                     selectedSekolahId
-                      ? "Kelas tidak ditemukan. Pilihan: 8A, 8B, 8C."
-                      : "Kelas tidak ditemukan."
+                      ? "Jurusan tidak ditemukan. Pilihan: TKR, TSM, DPIB, RPL, ANIMASI, PBS."
+                      : "Jurusan tidak ditemukan."
                   }
                   onFocusOpen={() => fetchKelasRecommendations(namaKelas, selectedSekolahId)}
                   onChangeText={(text) => {

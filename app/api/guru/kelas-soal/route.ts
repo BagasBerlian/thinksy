@@ -155,7 +155,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       success: true,
-      kelas: kelasDetail || { id: kelasId || "8a", nama_kelas: "Kelas 8A" },
+      kelas: kelasDetail || { id: kelasId || "rpl", nama_kelas: "RPL" },
       activeExam,
       allExams: exams || [],
       attachedQuestions,

@@ -36,8 +36,7 @@ export default async function DaftarUjianPage() {
       anggota_kelas (
         kelas (
           id,
-          nama,
-          tingkat
+          nama_kelas
         )
       )
     `)
@@ -45,8 +44,8 @@ export default async function DaftarUjianPage() {
     .maybeSingle();
 
   const rawKelas = (profil as any)?.anggota_kelas?.[0]?.kelas;
-  const userGrade = rawKelas?.tingkat || 8;
-  const namaKelas = rawKelas?.nama || "Kelas 8A";
+  const userGrade = 10;
+  const namaKelas = rawKelas?.nama_kelas || "-";
 
   // 2. Ambil data sekolah
   let sekolahData = null;

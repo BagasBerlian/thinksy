@@ -168,8 +168,9 @@ export async function GET(req: Request) {
       };
     });
 
-    // 2. Daftar Kelas Rombel (8A, 8B, 8C) dari tabel `kelas`
+    // 2. Daftar Jurusan (TKR, TSM, DPIB, RPL, ANIMASI, PBS) dari tabel `kelas`
     let availableKelas: { id: string; name: string }[] = [];
+    const JURUSAN_ORDER = ["TKR", "TSM", "DPIB", "RPL", "ANIMASI", "PBS"];
     try {
       const { data: dbKelas } = await supabase
         .from("kelas")
@@ -181,7 +182,15 @@ export async function GET(req: Request) {
           .map((k) => ({
             id: String(k.id),
             name: String(k.nama_kelas),
-          }));
+          }))
+          .sort((a, b) => {
+            const ia = JURUSAN_ORDER.indexOf(a.name.trim().toUpperCase());
+            const ib = JURUSAN_ORDER.indexOf(b.name.trim().toUpperCase());
+            if (ia !== -1 && ib !== -1) return ia - ib;
+            if (ia !== -1) return -1;
+            if (ib !== -1) return 1;
+            return a.name.localeCompare(b.name);
+          });
       }
     } catch (kErr) {
       console.warn("[GET_AGENDA_KELAS_WARNING]", kErr);
@@ -293,7 +302,7 @@ export async function POST(req: Request) {
     }
     if (targetType === "kelas" && (!Array.isArray(target_kelas_ids) || target_kelas_ids.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih minimal satu Kelas (8A/8B/8C) tujuan." },
+        { error: "Pilih minimal satu Jurusan (TKR/TSM/DPIB/RPL/ANIMASI/PBS) tujuan." },
         { status: 400 }
       );
     }
@@ -450,7 +459,7 @@ export async function PATCH(req: Request) {
     }
     if (targetType === "kelas" && (!Array.isArray(nextKelasIds) || nextKelasIds.length === 0)) {
       return NextResponse.json(
-        { error: "Pilih minimal satu Kelas (8A/8B/8C) tujuan." },
+        { error: "Pilih minimal satu Jurusan (TKR/TSM/DPIB/RPL/ANIMASI/PBS) tujuan." },
         { status: 400 }
       );
     }
