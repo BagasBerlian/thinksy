@@ -4,12 +4,9 @@ import { useState, useEffect } from "react";
 import AdminTopBar from "@/components/admin/AdminTopBar";
 import AdminSidebar, { AdminNavView } from "@/components/admin/AdminSidebar";
 import AdminDashboardHomeView from "@/components/admin/AdminDashboardHomeView";
-import {
-  Calendar,
-  Database,
-  Layers,
-  Settings,
-} from "lucide-react";
+import AdminDataSiswaView from "@/components/admin/AdminDataSiswaView";
+import AdminDataGuruView from "@/components/admin/AdminDataGuruView";
+import { Calendar, Layers, Settings } from "lucide-react";
 
 interface AdminProfileProps {
   id: string;
@@ -21,7 +18,7 @@ interface AdminProfileProps {
 }
 
 const EMPTY_VIEW_META: Record<
-  Exclude<AdminNavView, "dashboard">,
+  "calendar" | "management_class" | "pengaturan",
   {
     title: string;
     subtitle: string;
@@ -32,11 +29,6 @@ const EMPTY_VIEW_META: Record<
     title: "Calendar",
     subtitle: "Kalender akademik & agenda sekolah (siap didetailkan).",
     icon: Calendar,
-  },
-  management_data: {
-    title: "Management Data",
-    subtitle: "Pengelolaan data master sekolah (siap didetailkan).",
-    icon: Database,
   },
   management_class: {
     title: "Management Class",
@@ -104,6 +96,10 @@ export default function AdminDashboardClient({
               schoolNameFallback={adminProfile.sekolahNama || "SMK Muhammadiyah 1"}
               onNavigateView={(v) => setActiveView(v)}
             />
+          ) : activeView === "data_siswa" ? (
+            <AdminDataSiswaView />
+          ) : activeView === "data_guru" ? (
+            <AdminDataGuruView />
           ) : (
             (() => {
               const currentMeta = EMPTY_VIEW_META[activeView];

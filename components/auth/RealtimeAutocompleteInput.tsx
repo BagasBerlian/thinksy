@@ -188,13 +188,12 @@ export default function RealtimeAutocompleteInput({
                         e.preventDefault();
                         handleSelectOption(opt);
                       }}
-                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                        active
+                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${active
                           ? "bg-slate-100 text-[#0B1A2E]"
                           : highlighted
-                          ? "bg-slate-50 text-slate-900"
-                          : "hover:bg-slate-50 text-slate-800"
-                      }`}
+                            ? "bg-slate-50 text-slate-900"
+                            : "hover:bg-slate-50 text-slate-800"
+                        }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">

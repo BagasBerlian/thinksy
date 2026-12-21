@@ -1,79 +1,128 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getDbPool } from "@/lib/db";
 import { ADMIN_ROLES, requireApiAuth } from "@/lib/auth/server-guard";
 import {
   readTeacherAssignmentsMap,
   setTeacherAssignedKelasNames,
 } from "@/lib/teacher-kelas";
 
+export const dynamic = "force-dynamic";
+
+function computeTeacherCompleteness(row: any): {
+  filled: number;
+  total: number;
+  percent: number;
+  missing: string[];
+} {
+  const checks: Array<{ label: string; ok: boolean }> = [
+    { label: "Nama Lengkap", ok: Boolean(row.nama_lengkap && String(row.nama_lengkap).trim()) },
+    { label: "Email", ok: Boolean(row.email && String(row.email).trim()) },
+    { label: "NIP / Identitas", ok: Boolean((row.nis && String(row.nis).trim()) || (row.nisn && String(row.nisn).trim())) },
+    { label: "No. WA", ok: Boolean(row.no_wa && String(row.no_wa).trim()) },
+    { label: "Jenis Kelamin", ok: Boolean(row.jenis_kelamin && String(row.jenis_kelamin).trim()) },
+    { label: "TTL", ok: Boolean(row.tempat_lahir && row.tanggal_lahir) },
+  ];
+  const filled = checks.filter((c) => c.ok).length;
+  const total = checks.length;
+  const missing = checks.filter((c) => !c.ok).map((c) => c.label);
+  return {
+    filled,
+    total,
+    percent: Math.round((filled / total) * 100),
+    missing,
+  };
+}
+
 export async function GET() {
   try {
     const auth = await requireApiAuth(ADMIN_ROLES);
     if (auth.response) return auth.response;
 
-    const adminDb = await createClient();
+    const pool = getDbPool();
 
-    const [{ data: teachers, error }, { data: kelasRows }] = await Promise.all([
-      adminDb
-        .from("profil")
-        .select(`
-          id,
-          nama_lengkap,
-          nisn,
-          nis,
-          no_wa,
-          jenis_kelamin,
-          foto_url,
-          dibuat_pada,
-          sekolah:sekolah_id (
-            id,
-            nama
-          )
-        `)
-        .eq("peran", "guru")
-        .order("nama_lengkap", { ascending: true }),
-      adminDb
-        .from("kelas")
-        .select("id, nama_kelas, wali_kelas_id")
-        .order("nama_kelas", { ascending: true }),
+    const [{ rows: teachers }, { rows: kelasRows }, { rows: mapelRows }] = await Promise.all([
+      pool.query(
+        `SELECT
+           p.id,
+           p.nama_lengkap,
+           u.email,
+           p.peran,
+           p.nisn,
+           p.nis,
+           p.no_wa,
+           p.jenis_kelamin,
+           p.tempat_lahir,
+           p.tanggal_lahir,
+           p.foto_url,
+           p.dibuat_pada,
+           s.nama AS sekolah_nama
+         FROM public.profil p
+         LEFT JOIN auth.users u ON u.id = p.id
+         LEFT JOIN public.sekolah s ON s.id = p.sekolah_id
+         WHERE p.peran = 'guru'
+         ORDER BY p.nama_lengkap ASC`
+      ),
+      pool.query(
+        `SELECT id, nama_kelas, wali_kelas_id FROM public.kelas ORDER BY nama_kelas ASC`
+      ),
+      pool.query(
+        `SELECT guru_id, COALESCE(NULLIF(TRIM(nama_tampilan), ''), nama_mapel) AS mapel_label
+         FROM public.kelas_aktif_mapel
+         WHERE COALESCE(is_active, true) = true AND COALESCE(is_archived, false) = false AND guru_id IS NOT NULL`
+      ),
     ]);
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
     const assignmentsMap = readTeacherAssignmentsMap();
-    const kelasList = (kelasRows || []).map((k: any) => ({
+    const mapelsByGuru = new Map<string, string[]>();
+    mapelRows.forEach((m: any) => {
+      const gId = String(m.guru_id);
+      const list = mapelsByGuru.get(gId) || [];
+      if (m.mapel_label) list.push(String(m.mapel_label));
+      mapelsByGuru.set(gId, list);
+    });
+
+    const kelasList = kelasRows.map((k: any) => ({
       id: String(k.id),
       nama_kelas: String(k.nama_kelas),
       wali_kelas_id: k.wali_kelas_id ? String(k.wali_kelas_id) : null,
     }));
 
-    const formattedTeachers = (teachers || []).map((t: any) => {
-      const sekolahObj = Array.isArray(t.sekolah) ? t.sekolah[0] : t.sekolah;
+    const formattedTeachers = teachers.map((t: any) => {
+      const tId = String(t.id);
       const explicit = new Set(
-        (assignmentsMap[t.id] || []).map((v) => String(v).trim().toLowerCase())
+        (assignmentsMap[tId] || []).map((v) => String(v).trim().toLowerCase())
       );
+
+      const waliKelasList = kelasList
+        .filter((k) => k.wali_kelas_id === tId)
+        .map((k) => k.nama_kelas);
 
       const assignedKelas = kelasList
         .filter((k) => {
-          if (k.wali_kelas_id && k.wali_kelas_id === t.id) return true;
-          return (
-            explicit.has(k.id.toLowerCase()) ||
-            explicit.has(k.nama_kelas.toLowerCase())
-          );
+          if (k.wali_kelas_id === tId) return true;
+          return explicit.has(k.id.toLowerCase()) || explicit.has(k.nama_kelas.toLowerCase());
         })
         .map((k) => k.nama_kelas);
 
+      const completeness = computeTeacherCompleteness(t);
+
       return {
-        id: String(t.id),
-        nama_lengkap: t.nama_lengkap || "Guru",
-        nip_nisn: t.nisn || t.nis || "-",
-        no_wa: t.no_wa || "-",
-        jenis_kelamin: t.jenis_kelamin || "-",
-        foto_url: t.foto_url || null,
-        sekolah_nama: sekolahObj?.nama || "SMK Muhammadiyah 1",
+        id: tId,
+        nama_lengkap: String(t.nama_lengkap || "Guru"),
+        email: t.email ? String(t.email) : "",
+        nip_nisn: String(t.nis || t.nisn || ""),
+        nis: t.nis ? String(t.nis) : "",
+        nisn: t.nisn ? String(t.nisn) : "",
+        no_wa: t.no_wa ? String(t.no_wa) : "",
+        jenis_kelamin: t.jenis_kelamin ? String(t.jenis_kelamin) : "",
+        tempat_lahir: t.tempat_lahir ? String(t.tempat_lahir) : "",
+        tanggal_lahir: t.tanggal_lahir ? String(t.tanggal_lahir) : "",
+        foto_url: t.foto_url ? String(t.foto_url) : null,
+        sekolah_nama: t.sekolah_nama ? String(t.sekolah_nama) : "SMK Muhammadiyah 1",
+        wali_kelas: waliKelasList,
         assigned_kelas: assignedKelas,
+        mapel_list: mapelsByGuru.get(tId) || [],
+        completeness,
         dibuat_pada: t.dibuat_pada,
       };
     });
@@ -92,6 +141,67 @@ export async function GET() {
   }
 }
 
+export async function PATCH(req: Request) {
+  try {
+    const auth = await requireApiAuth(ADMIN_ROLES);
+    if (auth.response) return auth.response;
+
+    const body = await req.json().catch(() => ({}));
+    const {
+      id,
+      nama_lengkap,
+      nip_nisn,
+      no_wa,
+      jenis_kelamin,
+      tempat_lahir,
+      tanggal_lahir,
+    } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "ID guru wajib disertakan." }, { status: 400 });
+    }
+    if (!nama_lengkap || !String(nama_lengkap).trim()) {
+      return NextResponse.json({ error: "Nama lengkap guru wajib diisi." }, { status: 400 });
+    }
+
+    const pool = getDbPool();
+    const { rows } = await pool.query(
+      `UPDATE public.profil
+       SET
+         nama_lengkap = $2,
+         nis = $3,
+         no_wa = $4,
+         jenis_kelamin = $5,
+         tempat_lahir = $6,
+         tanggal_lahir = $7,
+         diperbarui_pada = now()
+       WHERE id = $1::uuid AND peran = 'guru'
+       RETURNING id, nama_lengkap`,
+      [
+        id,
+        String(nama_lengkap).trim(),
+        nip_nisn ? String(nip_nisn).trim() : null,
+        no_wa ? String(no_wa).trim() : null,
+        jenis_kelamin ? String(jenis_kelamin).trim() : null,
+        tempat_lahir ? String(tempat_lahir).trim() : null,
+        tanggal_lahir ? String(tanggal_lahir).trim() : null,
+      ]
+    );
+
+    if (!rows[0]) {
+      return NextResponse.json({ error: "Akun guru tidak ditemukan." }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Data kelengkapan ${rows[0].nama_lengkap} berhasil diperbarui.`,
+    });
+  } catch (err: any) {
+    console.error("[ADMIN GURU PATCH ERROR]", err);
+    return NextResponse.json({ error: err.message || "Gagal memperbarui data guru." }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const auth = await requireApiAuth(ADMIN_ROLES);
@@ -107,15 +217,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "teacherId wajib disertakan." }, { status: 400 });
     }
 
-    const adminDb = await createClient();
-    const { data: teacher } = await adminDb
-      .from("profil")
-      .select("id, nama_lengkap, peran")
-      .eq("id", teacherId)
-      .eq("peran", "guru")
-      .maybeSingle();
+    const pool = getDbPool();
+    const { rows } = await pool.query(
+      `SELECT id, nama_lengkap FROM public.profil WHERE id = $1::uuid AND peran = 'guru' LIMIT 1`,
+      [teacherId]
+    );
 
-    if (!teacher) {
+    if (!rows[0]) {
       return NextResponse.json({ error: "Akun guru tidak ditemukan." }, { status: 404 });
     }
 
@@ -125,7 +233,7 @@ export async function POST(req: Request) {
       success: true,
       teacherId,
       assigned_kelas: updated,
-      message: `Kelas pengampuan untuk ${teacher.nama_lengkap} berhasil diperbarui.`,
+      message: `Kelas pengampuan untuk ${rows[0].nama_lengkap} berhasil diperbarui.`,
     });
   } catch (err: any) {
     console.error("[ADMIN GURU POST ERROR]", err);

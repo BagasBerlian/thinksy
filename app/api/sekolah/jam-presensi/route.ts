@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 
       if (profil?.sekolah_id) {
         sekolahId = profil.sekolah_id;
-        canEdit = profil.peran === "guru";
+        canEdit = profil.peran === "admin_sekolah";
       }
     }
 
@@ -57,8 +57,8 @@ export async function POST(req: Request) {
         .eq("id", user.id)
         .single();
 
-      if (profil && profil.peran !== "guru") {
-        return NextResponse.json({ error: "Hanya Guru yang berhak mengubah jam presensi" }, { status: 403 });
+      if (profil && profil.peran !== "admin_sekolah") {
+        return NextResponse.json({ error: "Hanya Admin Sekolah yang berhak mengubah jam presensi" }, { status: 403 });
       }
 
       if (profil?.sekolah_id) {

@@ -151,7 +151,7 @@ export default function AdminDashboardHomeView({
         id: "unassigned-students",
         text: `${data.alerts.studentsWithoutKelasCount} siswa belum tergabung ke rombel kelas (8A/8B/8C).`,
         actionLabel: "Kelola Data",
-        targetView: "management_data",
+        targetView: "data_siswa",
         tone: "amber",
       });
     }
