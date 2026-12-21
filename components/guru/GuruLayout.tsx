@@ -6,6 +6,7 @@ import GuruClassroomSidebar, {
   GuruClassroomViewMode,
   SidebarClassItem,
 } from "@/components/guru/classroom/GuruClassroomSidebar";
+import { useGuruShell } from "@/components/guru/GuruAppShell";
 
 export type GuruNavView =
   | "beranda"
@@ -40,17 +41,36 @@ export default function GuruLayout({
   activeView,
   classes,
 }: GuruLayoutProps) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const shell = useGuruShell();
+
+  // Ketika halaman berada di bawah app/(guru)/guru/layout.tsx (Persistent GuruAppShell),
+  // jangan pernah me-render ulang TopBar atau Sidebar agar sidebar 100% stay di tempat.
+  if (shell) {
+    return <>{children}</>;
+  }
+
+  return (
+    <StandaloneGuruLayoutFallback
+      userProfile={userProfile}
+      activeView={activeView}
+      classes={classes}
+    >
+      {children}
+    </StandaloneGuruLayoutFallback>
+  );
+}
+
+function StandaloneGuruLayoutFallback({
+  children,
+  userProfile,
+  activeView,
+  classes,
+}: GuruLayoutProps) {
+  const [isDesktopOpen, setIsDesktopOpen] = useState(true);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [sidebarClasses, setSidebarClasses] = useState<SidebarClassItem[]>(
     () => (Array.isArray(classes) ? classes : [])
   );
-
-  useEffect(() => {
-    // Di layar desktop/laptop (>= 1024px), buka sidebar secara default
-    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
-      setIsSidebarOpen(true);
-    }
-  }, []);
 
   useEffect(() => {
     if (Array.isArray(classes)) {
@@ -75,47 +95,54 @@ export default function GuruLayout({
     window.addEventListener("thinksy_class_created", loadGuruClasses);
     return () => {
       cancelled = true;
-      window.removeEventListener("thinksy_guru_classes_updated", loadGuruClasses);
+      window.removeEventListener(
+        "thinksy_guru_classes_updated",
+        loadGuruClasses
+      );
       window.removeEventListener("thinksy_class_created", loadGuruClasses);
     };
   }, [classes]);
 
+  const handleToggleSidebar = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsMobileOpen((prev) => !prev);
+    } else {
+      setIsDesktopOpen((prev) => !prev);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans">
-      {/* 1. Header Konsisten Identik dengan Dashboard Guru */}
       <GuruClassroomTopBar
-        onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+        onToggleSidebar={handleToggleSidebar}
         teacherName={userProfile?.nama_lengkap || "Ibu Siti Rahmawati, M.Pd."}
         teacherEmail={userProfile?.email || "siti.rahmawati@sekolah.sch.id"}
       />
 
-      {/* 2. Container dengan Navbar Kiri Konsisten Sesuai Gambar */}
       <div className="flex pt-16 min-h-screen">
         <GuruClassroomSidebar
-          isOpen={isSidebarOpen}
+          isDesktopOpen={isDesktopOpen}
+          isMobileOpen={isMobileOpen}
           activeView={activeView as GuruClassroomViewMode}
           classes={sidebarClasses}
-          onCloseMobile={() => setIsSidebarOpen(false)}
+          onCloseMobile={() => setIsMobileOpen(false)}
         />
 
-        {/* Desktop Spacer untuk Fixed Sidebar (Laptop & PC >= 1024px) */}
-        {isSidebarOpen && (
-          <div
-            className="w-68 sm:w-72 shrink-0 hidden lg:block pointer-events-none"
-            aria-hidden="true"
-          />
-        )}
+        <div
+          className={`${
+            isDesktopOpen ? "hidden lg:block" : "hidden"
+          } w-68 sm:w-72 shrink-0 pointer-events-none`}
+          aria-hidden="true"
+        />
 
-        {/* Mobile & Tablet Backdrop Overlay (< 1024px: HP & iPad portrait) */}
-        {isSidebarOpen && (
+        {isMobileOpen && (
           <div
-            onClick={() => setIsSidebarOpen(false)}
+            onClick={() => setIsMobileOpen(false)}
             className="fixed inset-0 top-16 bg-black/40 z-20 lg:hidden backdrop-blur-xs transition-opacity cursor-pointer"
             aria-hidden="true"
           />
         )}
 
-        {/* Main Content Area */}
         <main className="flex-1 min-w-0 p-3 sm:p-5 lg:p-6 pb-24 max-w-7xl mx-auto">
           {children}
         </main>

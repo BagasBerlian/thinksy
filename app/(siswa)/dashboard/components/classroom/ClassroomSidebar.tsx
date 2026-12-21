@@ -24,11 +24,14 @@ export type ClassroomViewMode =
   | "profil";
 
 interface ClassroomSidebarProps {
-  isOpen: boolean;
+  isOpen?: boolean;
+  isDesktopOpen?: boolean;
+  isMobileOpen?: boolean;
   activeView: ClassroomViewMode;
   onSelectView: (view: ClassroomViewMode) => void;
   onOpenSettings: () => void;
   onOpenProfile?: () => void;
+  onCloseMobile?: () => void;
   todoCount?: number;
   studentName?: string;
   studentClass?: string;
@@ -42,11 +45,14 @@ interface ClassroomSidebarProps {
 }
 
 export default function ClassroomSidebar({
-  isOpen,
+  isOpen = true,
+  isDesktopOpen,
+  isMobileOpen,
   activeView,
   onSelectView,
   onOpenSettings,
   onOpenProfile,
+  onCloseMobile,
   todoCount,
   studentName = "Siswa",
   studentClass = "Kelas 8",
@@ -62,7 +68,32 @@ export default function ClassroomSidebar({
   const [isStudentActive, setIsStudentActive] = useState<boolean>(isActive);
   const { t } = useLanguage();
 
-  if (!isOpen) return null;
+  const usesResponsiveShell =
+    isDesktopOpen !== undefined || isMobileOpen !== undefined;
+
+  if (!usesResponsiveShell && !isOpen) return null;
+
+  const responsiveVisibilityClass = usesResponsiveShell
+    ? `${
+        isMobileOpen
+          ? "flex animate-in fade-in slide-in-from-left-4 duration-200"
+          : "hidden"
+      } ${isDesktopOpen !== false ? "lg:flex lg:animate-none" : "lg:hidden"}`
+    : "flex";
+
+  const closeMobileOnly = () => {
+    if (!onCloseMobile) return;
+    if (usesResponsiveShell) {
+      onCloseMobile();
+    } else if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      onCloseMobile();
+    }
+  };
+
+  const handleViewClick = (view: ClassroomViewMode) => {
+    closeMobileOnly();
+    onSelectView(view);
+  };
 
   const rawName = studentName && studentName.trim() !== "" ? studentName.trim() : "Siswa Thinksy";
   const displayStudentName = rawName
@@ -78,7 +109,9 @@ export default function ClassroomSidebar({
     .toUpperCase();
 
   return (
-    <aside className="fixed top-16 left-0 bottom-0 z-30 w-68 sm:w-72 bg-white border-r border-slate-200/80 flex flex-col justify-between select-none shadow-lg md:shadow-none animate-in fade-in slide-in-from-left-4 duration-200">
+    <aside
+      className={`fixed top-16 left-0 bottom-0 z-30 w-68 sm:w-72 bg-white border-r border-slate-200/80 ${responsiveVisibilityClass} flex-col justify-between select-none shadow-lg lg:shadow-none`}
+    >
       {/* 1. SCROLLABLE NAVIGATION ITEMS */}
       <div className="flex-1 overflow-y-auto custom-scrollbar py-4 px-3 space-y-5">
         {/* =================================================================== */}
@@ -92,7 +125,7 @@ export default function ClassroomSidebar({
           <div className="space-y-1 pl-2.5">
             {/* Dashboard Siswa (Home) */}
             <button
-              onClick={() => onSelectView("home")}
+              onClick={() => handleViewClick("home")}
               className={`w-full py-2 px-3 flex items-center gap-3 text-xs rounded-xl transition-all cursor-pointer ${
                 activeView === "home"
                   ? "bg-[#4C75F2] text-white shadow-xs font-semibold"
@@ -109,7 +142,7 @@ export default function ClassroomSidebar({
 
             {/* Agenda Akademik */}
             <button
-              onClick={() => onSelectView("calendar")}
+              onClick={() => handleViewClick("calendar")}
               className={`w-full py-2 px-3 flex items-center gap-3 text-xs rounded-xl transition-all cursor-pointer ${
                 activeView === "calendar"
                   ? "bg-[#4C75F2] text-white shadow-xs font-semibold"
@@ -148,7 +181,7 @@ export default function ClassroomSidebar({
             <div className="border-l-2 border-slate-100 dark:border-slate-800 ml-4 pl-2 space-y-1">
               {/* Assignments & Tasks (Tugas & Ujian) */}
               <button
-                onClick={() => onSelectView("todo")}
+                onClick={() => handleViewClick("todo")}
                 className={`w-full py-2 px-3 flex items-center justify-between text-xs rounded-xl transition-all cursor-pointer ${
                   activeView === "todo"
                     ? "bg-[#4C75F2] text-white shadow-xs font-semibold"
@@ -236,6 +269,7 @@ export default function ClassroomSidebar({
                     <button
                       key={cls.id || idx}
                       onClick={() => {
+                        closeMobileOnly();
                         if (onSelectSubjectClass) {
                           onSelectSubjectClass(cls.id, subjectKey);
                         } else {
@@ -285,7 +319,7 @@ export default function ClassroomSidebar({
             {/* Profil Saya */}
             <button
               onClick={() => {
-                onSelectView("profil");
+                handleViewClick("profil");
               }}
               className={`w-full py-2.5 px-3 flex items-center gap-3 text-xs font-medium rounded-xl transition-all cursor-pointer ${
                 activeView === "profil"
@@ -310,7 +344,7 @@ export default function ClassroomSidebar({
       <div className="p-3 border-t border-slate-200/90 bg-slate-50/70">
         <div
           onClick={() => {
-            onSelectView("profil");
+            handleViewClick("profil");
           }}
           className={`p-2 rounded-xl flex items-center gap-3 border transition-all cursor-pointer group ${
             activeView === "profil"

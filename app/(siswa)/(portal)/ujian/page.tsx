@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { getExamPackage } from "@/lib/exam-questions-store";
 import { getStudentJoinedClasses } from "@/lib/student-enrollments";
-import DaftarUjianClient from "./DaftarUjianClient";
+import DaftarUjianClient from "@/app/(siswa)/ujian/DaftarUjianClient";
 
 export default async function DaftarUjianPage() {
   const supabase = await createClient();
